@@ -1013,6 +1013,17 @@ const generateMedicalRecordPdf = async (currentUser, appointmentServiceId) => {
       allImageUrls.push(subtask.resultImageUrl.trim());
     }
   }
+  if (inpatientRecord && Array.isArray(inpatientRecord.dailyLogs)) {
+    for (const log of inpatientRecord.dailyLogs) {
+      if (Array.isArray(log.imageUrls)) {
+        for (const url of log.imageUrls) {
+          if (typeof url === 'string' && url.trim()) {
+            allImageUrls.push(url.trim());
+          }
+        }
+      }
+    }
+  }
   for (const svc of groomingServices) {
     const gn = svc.groomingNote;
     if (typeof gn?.beforePhotoUrl === 'string' && gn.beforePhotoUrl.trim()) {
@@ -1299,9 +1310,30 @@ const generateMedicalRecordPdf = async (currentUser, appointmentServiceId) => {
             ],
           },
           layout: 'lightHorizontalLines',
-          margin: [0, 2, 0, 12],
+          margin: [0, 2, 0, 8],
         }
       );
+
+      const dailyLogImages = [];
+      for (const log of sortedLogs) {
+        if (!Array.isArray(log.imageUrls)) continue;
+        const dateLabel = formatDateOnlyVN(log.date);
+        log.imageUrls.forEach((url, idx) => {
+          if (typeof url === 'string' && url.trim()) {
+            dailyLogImages.push({
+              url: url.trim(),
+              caption: `Ảnh nhật ký nội trú ${dateLabel} #${idx + 1}`,
+            });
+          }
+        });
+      }
+
+      if (dailyLogImages.length > 0) {
+        content.push(
+          { text: 'Ảnh nhật ký nội trú:', style: 'subTitle' },
+          ...buildPdfImageGrid(dailyLogImages, imageMap)
+        );
+      }
     }
 
     nextSectionNo += 1;

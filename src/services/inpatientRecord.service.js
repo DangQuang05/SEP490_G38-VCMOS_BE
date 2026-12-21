@@ -6,6 +6,32 @@ const Pet = require('../models/Pet');
 const AppointmentOrder = require('../models/AppointmentOrder');
 const Cage = require('../models/Cage');
 const CageAssignment = require('../models/CageAssignment');
+const cloudinary = require('../config/cloudinary');
+
+const INPATIENT_LOG_CLOUDINARY_FOLDER = 'inpatient-logs';
+
+const uploadInpatientImageBuffer = (buffer, folder) =>
+  new Promise((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream(
+      { folder, resource_type: 'image' },
+      (err, result) => {
+        if (err || !result) {
+          return reject(err || new Error('Cloudinary upload failed'));
+        }
+        return resolve(result);
+      }
+    );
+    stream.end(buffer);
+  });
+
+const deleteCloudinaryPublicIds = async (publicIds) => {
+  if (!Array.isArray(publicIds) || publicIds.length === 0) return;
+  await Promise.allSettled(
+    publicIds.map((publicId) =>
+      cloudinary.uploader.destroy(publicId, { resource_type: 'image' })
+    )
+  );
+};
 
 class ServiceError extends Error {
   constructor(status, message) {
@@ -268,10 +294,10 @@ const toVNDate = (d) => new Date(new Date(d).getTime() + 7 * 3600 * 1000).toISOS
 const LOG_POPULATE = { path: 'dailyLogs.recordedById', select: 'code fullName' };
 
 /**
- * Thêm nhật ký hằng ngày vào hồ sơ nội trú đang Admitted.
+ * Thêm nhật ký hằng ngày vào hồ sơ nội trú đang Admitted (hỗ trợ đính kèm tối đa 10 ảnh).
  * recordedById luôn là bác sĩ đang đăng nhập; date mặc định là hôm nay (giờ VN).
  */
-const createLog = async (recordId, vetId, data) => {
+const createLog = async (recordId, vetId, data, files = []) => {
   const record = await InpatientRecord.findById(recordId).select('status admittedAt').lean();
   if (!record) throw new ServiceError(404, 'Không tìm thấy hồ sơ nội trú');
   if (record.status !== 'Admitted') {
@@ -284,28 +310,63 @@ const createLog = async (recordId, vetId, data) => {
     throw new ServiceError(400, 'Ngày ghi nhật ký không được trước ngày nhập viện');
   }
 
+  // Upload ảnh lên Cloudinary sau khi đã qua các bước kiểm tra dữ liệu (tránh tạo ảnh rác)
+  const uploadedPublicIds = [];
+  const imageUrls = [];
+  if (Array.isArray(files) && files.length > 0) {
+    const folder = `${INPATIENT_LOG_CLOUDINARY_FOLDER}/${recordId}`;
+    const results = await Promise.allSettled(
+      files.map((file) => uploadInpatientImageBuffer(file.buffer, folder))
+    );
+
+    results.forEach((result) => {
+      if (result.status === 'fulfilled' && result.value?.public_id) {
+        uploadedPublicIds.push(result.value.public_id);
+      }
+    });
+
+    if (results.some((result) => result.status === 'rejected')) {
+      await deleteCloudinaryPublicIds(uploadedPublicIds);
+      throw new ServiceError(502, 'Không thể tải ảnh nhật ký nội trú lên hệ thống, vui lòng thử lại sau');
+    }
+
+    results.forEach((result) => {
+      imageUrls.push(result.value.secure_url);
+    });
+  }
+
   // Tạo _id trước để lấy đúng log vừa thêm, kể cả khi có request khác ghi đồng thời
   const logId = new mongoose.Types.ObjectId();
-  const updated = await InpatientRecord.findOneAndUpdate(
-    { _id: recordId, status: 'Admitted' }, // chặn race với việc xuất viện
-    {
-      $push: {
-        dailyLogs: {
-          _id: logId,
-          date,
-          recordedById: vetId,
-          observations: data.observations,
-          notes: data.notes,
+  let updated;
+  try {
+    updated = await InpatientRecord.findOneAndUpdate(
+      { _id: recordId, status: 'Admitted' }, // chặn race với việc xuất viện
+      {
+        $push: {
+          dailyLogs: {
+            _id: logId,
+            date,
+            recordedById: vetId,
+            observations: data.observations,
+            notes: data.notes,
+            imageUrls,
+          },
         },
       },
-    },
-    { new: true }
-  )
-    .select('dailyLogs')
-    .populate(LOG_POPULATE)
-    .lean();
+      { new: true }
+    )
+      .select('dailyLogs')
+      .populate(LOG_POPULATE)
+      .lean();
+  } catch (err) {
+    await deleteCloudinaryPublicIds(uploadedPublicIds);
+    throw err;
+  }
 
-  if (!updated) throw new ServiceError(400, 'Hồ sơ nội trú đã xuất viện, không thể thêm nhật ký');
+  if (!updated) {
+    await deleteCloudinaryPublicIds(uploadedPublicIds);
+    throw new ServiceError(400, 'Hồ sơ nội trú đã xuất viện, không thể thêm nhật ký');
+  }
   return updated.dailyLogs.find((l) => String(l._id) === String(logId));
 };
 
@@ -316,7 +377,11 @@ const filterAndSortLogs = (logs, { date, from, to }) =>
     .filter((l) => (date ? l.date === date : true))
     .filter((l) => (from ? l.date >= from : true))
     .filter((l) => (to ? l.date <= to : true))
-    .sort((a, b) => (a.date === b.date ? new Date(b.createdAt) - new Date(a.createdAt) : a.date < b.date ? 1 : -1));
+    .sort((a, b) => (a.date === b.date ? new Date(b.createdAt) - new Date(a.createdAt) : a.date < b.date ? 1 : -1))
+    .map((l) => ({
+      ...l,
+      imageUrls: Array.isArray(l.imageUrls) ? l.imageUrls : [],
+    }));
 
 const listLogs = async (recordId, filters) => {
   const record = await InpatientRecord.findById(recordId).select('dailyLogs').populate(LOG_POPULATE).lean();

@@ -49,13 +49,22 @@ const getById = async (req, res) => {
   }
 };
 
+const collectUploadedImages = (req) => {
+  if (!req.files || typeof req.files !== 'object') return [];
+  const list = [];
+  if (Array.isArray(req.files.images)) list.push(...req.files.images);
+  if (Array.isArray(req.files.image)) list.push(...req.files.image);
+  return list;
+};
+
 const createLog = async (req, res) => {
   if (!isId(req.params.id)) return res.status(400).json({ message: 'id không hợp lệ' });
-  const { errors, value } = validateCreateLog(req.body);
+  const files = collectUploadedImages(req);
+  const { errors, value } = validateCreateLog(req.body || {}, files);
   if (errors.length) return res.status(400).json({ message: 'Dữ liệu không hợp lệ', errors });
 
   try {
-    const log = await service.createLog(req.params.id, req.user.id, value);
+    const log = await service.createLog(req.params.id, req.user.id, value, files);
     return res.status(201).json(log);
   } catch (err) {
     return handleError(res, err);

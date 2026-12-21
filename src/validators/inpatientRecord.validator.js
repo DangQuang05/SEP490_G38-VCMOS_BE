@@ -1,4 +1,9 @@
 const mongoose = require('mongoose');
+const { isValidImageBuffer } = require('./medicalRecord.validator');
+const { MAX_INPATIENT_LOG_IMAGES } = require('../middlewares/upload.middleware');
+
+const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
+const ALLOWED_IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 const isId = (v) => typeof v === 'string' && mongoose.isValidObjectId(v);
 const isOptText = (v) => v === undefined || v === null || typeof v === 'string';
@@ -52,7 +57,7 @@ const isValidDateString = (v) => {
   return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
 };
 
-const validateCreateLog = (body = {}) => {
+const validateCreateLog = (body = {}, files = []) => {
   const errors = [];
   const { date, observations, notes } = body;
 
@@ -66,9 +71,29 @@ const validateCreateLog = (body = {}) => {
     }
   }
 
+  const hasFiles = Array.isArray(files) && files.length > 0;
+  if (hasFiles) {
+    if (files.length > MAX_INPATIENT_LOG_IMAGES) {
+      errors.push(`Chỉ được tải lên tối đa ${MAX_INPATIENT_LOG_IMAGES} ảnh nhật ký nội trú`);
+    } else {
+      for (const file of files) {
+        const validSize =
+          typeof file?.size === 'number' && file.size > 0 && file.size <= MAX_IMAGE_SIZE_BYTES;
+        const validMime = ALLOWED_IMAGE_MIME_TYPES.includes(file?.mimetype);
+        const validSignature = isValidImageBuffer(file?.buffer);
+        if (!validSize || !validMime || !validSignature) {
+          errors.push('Mỗi ảnh nhật ký nội trú chỉ chấp nhận định dạng JPG, PNG hoặc WebP và tối đa 5MB');
+          break;
+        }
+      }
+    }
+  }
+
   const obs = typeof observations === 'string' ? observations.trim() : '';
   const nt = typeof notes === 'string' ? notes.trim() : '';
-  if (!errors.length && !obs && !nt) errors.push('Cần nhập ít nhất observations hoặc notes');
+  if (!errors.length && !obs && !nt && !hasFiles) {
+    errors.push('Cần nhập ít nhất observations hoặc notes');
+  }
 
   return { errors, value: { date: date || undefined, observations: obs || undefined, notes: nt || undefined } };
 };

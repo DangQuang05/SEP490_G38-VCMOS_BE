@@ -62,6 +62,14 @@ const medicalRecordPhotos = medicalRecordUpload.fields([
   { name: 'image', maxCount: MAX_MEDICAL_RECORD_IMAGES },
 ]);
 
+// Ảnh nhật ký nội trú hằng ngày: tối đa 10 ảnh JPEG/PNG/WebP, mỗi ảnh <= 5MB
+const MAX_INPATIENT_LOG_IMAGES = 10;
+const inpatientLogUpload = createImageUpload(MAX_INPATIENT_LOG_IMAGES);
+const inpatientLogPhotos = inpatientLogUpload.fields([
+  { name: 'images', maxCount: MAX_INPATIENT_LOG_IMAGES },
+  { name: 'image', maxCount: MAX_INPATIENT_LOG_IMAGES },
+]);
+
 /**
  * Bao bọc middleware multer để chuẩn hoá lỗi upload (dung lượng, số lượng, sai tên trường) về 400 JSON.
  */
@@ -196,6 +204,33 @@ const uploadMedicalRecordPhotos = (req, res, next) => {
   });
 };
 
+const handleInpatientLogPhotos = createUploadErrorHandler(
+  inpatientLogPhotos,
+  `Chỉ được tải lên tối đa ${MAX_INPATIENT_LOG_IMAGES} ảnh qua trường images (hoặc image)`,
+  MAX_INPATIENT_LOG_IMAGES
+);
+
+/**
+ * Nhận tối đa 10 ảnh cho nhật ký nội trú hằng ngày qua trường `images` hoặc `image`.
+ * Cho phép gửi cả `application/json` (không ảnh) lẫn `multipart/form-data` (0..10 ảnh).
+ */
+const uploadInpatientLogPhotos = (req, res, next) => {
+  if (!req.is('multipart/form-data')) {
+    return next();
+  }
+  return handleInpatientLogPhotos(req, res, (err) => {
+    if (err) return next(err);
+    const totalCount =
+      (req.files?.images?.length || 0) + (req.files?.image?.length || 0);
+    if (totalCount > MAX_INPATIENT_LOG_IMAGES) {
+      return res.status(400).json({
+        message: `Chỉ được tải lên tối đa ${MAX_INPATIENT_LOG_IMAGES} ảnh nhật ký nội trú`,
+      });
+    }
+    return next();
+  });
+};
+
 module.exports = {
   uploadGroomingNotePhotos,
   uploadSubtaskResultPhoto,
@@ -203,7 +238,9 @@ module.exports = {
   uploadTimelineSharePhotos,
   uploadAiAssessmentPhotos,
   uploadMedicalRecordPhotos,
+  uploadInpatientLogPhotos,
   MAX_TIMELINE_IMAGES,
   MAX_AI_ASSESSMENT_PHOTOS,
   MAX_MEDICAL_RECORD_IMAGES,
+  MAX_INPATIENT_LOG_IMAGES,
 };
