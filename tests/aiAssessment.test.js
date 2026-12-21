@@ -36,6 +36,7 @@ const {
   parseAndNormalizeAiJson,
   analyzePetHealthWithAi,
 } = require('../src/utils/gemini');
+const { evaluateClinicalKnowledgeBase } = require('../src/utils/veterinaryTriageRules');
 
 const TEST_URI = process.env.MONGO_URI_TEST || 'mongodb://127.0.0.1:27017/vcmos_test';
 
@@ -683,10 +684,50 @@ describe('API /api/ai-assessments — Integration, BR-20 & RBAC', () => {
 
     expect(ownerTimeline.status).toBe(200);
     expect(ownerTimeline.body.aiAssessments).toHaveLength(2);
+    expect(Array.isArray(ownerTimeline.body.aiAssessments[0].references)).toBe(true);
+    expect(typeof ownerTimeline.body.aiAssessments[0].safetyRuleTriggered).toBe('boolean');
 
     for (const staffRes of [vetTimeline, groomerTimeline, recepTimeline, adminTimeline]) {
       expect(staffRes.status).toBe(200);
       expect(staffRes.body.aiAssessments).toEqual([]);
     }
+  });
+
+  test('12. Rule Engine KB: không bắt nhầm tên thú cưng ("Cà Phê") và không bắt nhầm câu phủ định ("không khó thở"), nhưng vẫn bắt đúng cấp cứu thật', () => {
+    // Tên bé là "Cà Phê" mô tả triệu chứng nhẹ -> không bị nâng nhầm sang ngộ độc caffeine (Urgent)
+    const petNameRes = evaluateClinicalKnowledgeBase({
+      petSnapshot: { name: 'Cà Phê', species: 'Chó' },
+      symptoms: ['scratching'],
+      description: 'Bé Cà Phê hôm nay hơi ngứa tai nhẹ, ăn uống bình thường',
+    });
+    expect(petNameRes.matchedToxins).toHaveLength(0);
+    expect(petNameRes.minRequiredUrgency).toBe('Routine');
+
+    // Chủ nuôi mô tả bé uống cà phê thật -> bắt đúng TOX_CHOCOLATE_CAFFEINE (Urgent)
+    const realCoffeeRes = evaluateClinicalKnowledgeBase({
+      petSnapshot: { name: 'Milo', species: 'Chó' },
+      symptoms: [],
+      description: 'Bé Milo vừa lén uống cà phê sữa trên bàn',
+    });
+    expect(realCoffeeRes.matchedToxins.length).toBeGreaterThan(0);
+    expect(realCoffeeRes.minRequiredUrgency).toBe('Urgent');
+
+    // Câu phủ định cờ đỏ -> không nâng nhầm sang Urgent
+    const negatedRes = evaluateClinicalKnowledgeBase({
+      petSnapshot: { name: 'Milo', species: 'Chó' },
+      symptoms: ['coughing'],
+      description: 'Bé hắt hơi nhẹ buổi sáng, không khó thở, không bị co giật, không nôn ra máu',
+    });
+    expect(negatedRes.matchedRedFlags).toHaveLength(0);
+    expect(negatedRes.minRequiredUrgency).toBe('Routine');
+
+    // Từ khóa cờ đỏ tự mang chữ "không" ("không đi tiểu được") -> vẫn bắt đúng Urgent
+    const urinaryRes = evaluateClinicalKnowledgeBase({
+      petSnapshot: { name: 'Mun', species: 'Mèo' },
+      symptoms: [],
+      description: 'Bé Mun vào khay cát liên tục nhưng không đi tiểu được',
+    });
+    expect(urinaryRes.matchedRedFlags.length).toBeGreaterThan(0);
+    expect(urinaryRes.minRequiredUrgency).toBe('Urgent');
   });
 });

@@ -304,7 +304,9 @@
       "minUrgency": "Urgent",
       "title": "Nghi ngờ ngộ độc Sô-cô-la / Cacao / Caffeine",
       "keywords": [
-        "sô-cô-la", "socola", "so co la", "chocolate", "cacao", "cà phê", "ca phe", "caffeine", "bột cacao"
+        "sô-cô-la", "socola", "so co la", "chocolate", "cacao", "caffeine", "bột cacao",
+        "uống cà phê", "uong ca phe", "ăn cà phê", "an ca phe", "liếm cà phê", "liem ca phe",
+        "bã cà phê", "ba ca phe", "bột cà phê", "bot ca phe"
       ],
       "clinicalSummary": "Theobromine và Caffeine trong sô-cô-la (đặc biệt sô-cô-la đen, bột cacao) và cà phê gây nôn mửa, kích động, loạn nhịp tim và co giật.",
       "contraindication": "Ghi lại loại sô-cô-la (% cacao), lượng ước tính và cân nặng thú cưng để báo bác sĩ; không tự gây nôn nếu bé đang kích động hoặc lơ mơ.",
@@ -450,7 +452,7 @@
     {
       "symptomCode": "coughing",
       "labelVi": "Ho / Khò khè (Coughing)",
-      "defaultMinUrgency": "Monitor",
+      "defaultMinUrgency": "Routine",
       "monitorCriteria": "Ho kéo dài trên 24–48 giờ, ho khạc nhiều về đêm, kèm chảy dịch mũi đục hoặc giảm sức bền khi vận động.",
       "monitorKeywords": ["ho nhiều", "ho nhieu", "ho khạc", "ho khac", "chảy mũi", "chay mui", "kéo dài", "keo dai"],
       "urgentEscalationCriteria": "Ho kèm khó thở, thở bụng gắng sức, thở há miệng ở mèo, ho ra bọt hồng/máu, hoặc ngất sau cơn ho.",
