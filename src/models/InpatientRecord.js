@@ -5,6 +5,7 @@ const dailyLogSchema = new mongoose.Schema({
   recordedById: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   observations: String,
   notes: String,
+  imageUrls: { type: [String], default: [] },
   createdAt: { type: Date, default: Date.now },
 });
 

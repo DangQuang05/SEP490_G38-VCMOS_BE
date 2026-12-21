@@ -27,8 +27,15 @@ jest.mock('../../src/models/CageAssignment', () => ({
   updateOne: jest.fn(),
 }));
 jest.mock('nodemailer', () => ({ createTransport: jest.fn() }));
+jest.mock('../../src/config/cloudinary', () => ({
+  uploader: {
+    upload_stream: jest.fn(),
+    destroy: jest.fn(),
+  },
+}));
 
 const nodemailer = require('nodemailer');
+const cloudinary = require('../../src/config/cloudinary');
 const InpatientRecord = require('../../src/models/InpatientRecord');
 const User = require('../../src/models/User');
 const Pet = require('../../src/models/Pet');
@@ -618,6 +625,88 @@ describe('createLog', () => {
       'Hồ sơ nội trú đã xuất viện, không thể thêm nhật ký'
     );
   });
+
+  it('tải ảnh nhật ký lên Cloudinary thành công và lưu imageUrls', async () => {
+    let idx = 0;
+    cloudinary.uploader.upload_stream.mockImplementation((options, cb) => ({
+      end: () => {
+        idx += 1;
+        cb(null, {
+          public_id: `${options.folder}/log_${idx}`,
+          secure_url: `https://res.cloudinary.com/demo/image/upload/v1/${options.folder}/log_${idx}.jpg`,
+        });
+      },
+    }));
+
+    const files = [
+      { buffer: Buffer.from([0xff, 0xd8, 0xff, 0xe0]), mimetype: 'image/jpeg', size: 4 },
+      { buffer: Buffer.from([0xff, 0xd8, 0xff, 0xe0]), mimetype: 'image/jpeg', size: 4 },
+    ];
+    const log = await service.createLog('rec1', 'vet1', { date: TODAY_VN, observations: 'Vết mổ khô' }, files);
+
+    expect(cloudinary.uploader.upload_stream).toHaveBeenCalledTimes(2);
+    expect(log.imageUrls).toEqual([
+      'https://res.cloudinary.com/demo/image/upload/v1/inpatient-logs/rec1/log_1.jpg',
+      'https://res.cloudinary.com/demo/image/upload/v1/inpatient-logs/rec1/log_2.jpg',
+    ]);
+  });
+
+  it('502 và dọn sạch ảnh đã tải nếu Cloudinary lỗi giữa chừng', async () => {
+    let idx = 0;
+    cloudinary.uploader.upload_stream.mockImplementation((options, cb) => ({
+      end: () => {
+        idx += 1;
+        if (idx === 1) {
+          cb(null, {
+            public_id: `${options.folder}/ok_1`,
+            secure_url: `https://res.cloudinary.com/demo/image/upload/v1/${options.folder}/ok_1.jpg`,
+          });
+        } else {
+          cb(new Error('upload failed'));
+        }
+      },
+    }));
+    cloudinary.uploader.destroy.mockResolvedValue({ result: 'ok' });
+
+    const files = [
+      { buffer: Buffer.from([0xff, 0xd8, 0xff, 0xe0]), mimetype: 'image/jpeg', size: 4 },
+      { buffer: Buffer.from([0xff, 0xd8, 0xff, 0xe0]), mimetype: 'image/jpeg', size: 4 },
+    ];
+    await expectServiceError(
+      service.createLog('rec1', 'vet1', { date: TODAY_VN, observations: 'Có ảnh' }, files),
+      502,
+      'Không thể tải ảnh nhật ký nội trú lên hệ thống, vui lòng thử lại sau'
+    );
+    expect(cloudinary.uploader.destroy).toHaveBeenCalledWith('inpatient-logs/rec1/ok_1', {
+      resource_type: 'image',
+    });
+    expect(InpatientRecord.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
+  it('dọn sạch ảnh đã tải nếu hồ sơ vừa xuất viện giữa chừng (race)', async () => {
+    cloudinary.uploader.upload_stream.mockImplementation((options, cb) => ({
+      end: () => {
+        cb(null, {
+          public_id: `${options.folder}/race_1`,
+          secure_url: `https://res.cloudinary.com/demo/image/upload/v1/${options.folder}/race_1.jpg`,
+        });
+      },
+    }));
+    cloudinary.uploader.destroy.mockResolvedValue({ result: 'ok' });
+    InpatientRecord.findOneAndUpdate.mockReturnValue(query(null));
+
+    const files = [
+      { buffer: Buffer.from([0xff, 0xd8, 0xff, 0xe0]), mimetype: 'image/jpeg', size: 4 },
+    ];
+    await expectServiceError(
+      service.createLog('rec1', 'vet1', { date: TODAY_VN, observations: 'Có ảnh' }, files),
+      400,
+      'Hồ sơ nội trú đã xuất viện, không thể thêm nhật ký'
+    );
+    expect(cloudinary.uploader.destroy).toHaveBeenCalledWith('inpatient-logs/rec1/race_1', {
+      resource_type: 'image',
+    });
+  });
 });
 
 // ---------------------------------------------------------------- listLogs
@@ -728,6 +817,7 @@ describe('listLogsForOwner', () => {
 
     expect(InpatientRecord.find).toHaveBeenCalledWith({ petId: 'pet1', _id: 'rec2' });
     expect(res.items.map((l) => l._id)).toEqual(['l4', 'l3']);
+    expect(res.items.every((l) => Array.isArray(l.imageUrls) && l.imageUrls.length === 0)).toBe(true);
   });
 
   it('404 khi recordId không thuộc thú cưng', async () => {

@@ -1021,12 +1021,16 @@ describe('MedicalRecord Workflow (/api/medical-records)', () => {
             recordedById: vetUser._id,
             observations: 'Bé tỉnh táo hơn sau truyền dịch, hết nôn',
             notes: 'Tiếp tục theo dõi qua đêm',
+            imageUrls: [
+              'https://res.cloudinary.com/demo/image/upload/v1/inpatient-logs/day1.webp',
+            ],
           },
           {
             date: '2026-12-21',
             recordedById: vetUser._id,
             observations: 'Ăn hết khẩu phần cháo loãng, thân nhiệt 38.5°C',
             notes: 'Đủ điều kiện xuất viện',
+            imageUrls: [],
           },
         ],
       });
@@ -1129,9 +1133,10 @@ describe('MedicalRecord Workflow (/api/medical-records)', () => {
           expect(buf.length).toBeGreaterThan(1500);
         }
 
-        // Xác nhận URL Cloudinary đã được tự động thêm f_jpg,q_auto,w_900 khi tải ảnh nhúng PDF
+        // Xác nhận URL Cloudinary đã được tự động thêm f_jpg,q_auto,w_900 khi tải ảnh nhúng PDF (kể cả ảnh nhật ký nội trú)
         const fetchedUrls = fetchSpy.mock.calls.map(([url]) => url);
         expect(fetchedUrls.some((u) => u.includes('/image/upload/f_jpg,q_auto,w_900/'))).toBe(true);
+        expect(fetchedUrls.some((u) => u.includes('inpatient-logs/day1.webp'))).toBe(true);
       } finally {
         fetchSpy.mockRestore();
       }

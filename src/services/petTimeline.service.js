@@ -104,6 +104,7 @@ const formatInpatientRecord = (record, invoiceByInpatientId, canViewInvoice) => 
       recordedBy: log.recordedById || null,
       observations: log.observations || '',
       notes: log.notes || '',
+      imageUrls: Array.isArray(log.imageUrls) ? log.imageUrls : [],
       createdAt: log.createdAt,
     }));
 

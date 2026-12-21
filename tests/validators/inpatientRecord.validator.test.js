@@ -350,6 +350,37 @@ describe('validateCreateLog', () => {
       'notes không được vượt quá 2000 ký tự',
     ]);
   });
+
+  describe('ảnh đính kèm (tối đa 10 ảnh)', () => {
+    const validJpegFile = {
+      mimetype: 'image/jpeg',
+      size: 1024,
+      buffer: Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]),
+    };
+
+    it('chấp nhận chỉ gửi ảnh hợp lệ (không bắt buộc text)', () => {
+      const { errors } = validateCreateLog({}, [validJpegFile]);
+      expect(errors).toEqual([]);
+    });
+
+    it('từ chối khi gửi quá 10 ảnh', () => {
+      const files = Array.from({ length: 11 }, () => validJpegFile);
+      expect(validateCreateLog({ observations: 'ổn' }, files).errors).toEqual([
+        'Chỉ được tải lên tối đa 10 ảnh nhật ký nội trú',
+      ]);
+    });
+
+    it('từ chối tệp giả mạo chữ ký ảnh hoặc sai MIME', () => {
+      const fakeFile = {
+        mimetype: 'image/jpeg',
+        size: 1024,
+        buffer: Buffer.from('not-an-image'),
+      };
+      expect(validateCreateLog({ observations: 'ổn' }, [fakeFile]).errors).toEqual([
+        'Mỗi ảnh nhật ký nội trú chỉ chấp nhận định dạng JPG, PNG hoặc WebP và tối đa 5MB',
+      ]);
+    });
+  });
 });
 
 // ---------------------------------------------------------------- validateLogQuery
