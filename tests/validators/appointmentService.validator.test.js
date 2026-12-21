@@ -794,7 +794,7 @@ describe('validateCreateOnlineBooking', () => {
       AppointmentOrder.findById.mockReturnValue(query({ isOnline: true, derivedStatus: 'Booked' }));
       Service.findById.mockReturnValue(query({ status: 'Active', category: 'Inpatient' }));
       await expectReject(
-        validateCreateAppointmentService({ orderId: ID1, serviceId: ID2 }),
+        validateCreateOnlineAppointmentService({ orderId: ID, serviceId: ID2 }),
         400,
         'Dịch vụ nội trú chỉ được chỉ định bởi bác sĩ sau khi khám, không thể đặt trực tiếp',
       );
@@ -803,7 +803,7 @@ describe('validateCreateOnlineBooking', () => {
       Invoice.exists.mockResolvedValue(null);
       Service.findById.mockReturnValue(query({ status: 'Active', category: 'Inpatient', defaultDuration: 480 }));
       await expectReject(
-        validateCreateReceptionAppointmentService({ orderId: ID1, serviceId: ID2 }),
+        validateCreateReceptionAppointmentService({ orderId: ID, serviceId: ID2 }),
         400,
         'Dịch vụ nội trú chỉ được chỉ định bởi bác sĩ sau khi khám, không thể đặt trực tiếp',
       );
