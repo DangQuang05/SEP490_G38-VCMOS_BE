@@ -114,6 +114,32 @@ const completeConsultation = async (req, res) => {
 };
 
 /**
+ * GET /api/medical-records/service/:appointmentServiceId/pdf
+ * Xuất và tải phiếu khám bệnh án PDF (kiểm tra quyền riêng tư & chống IDOR)
+ */
+const getPdfByServiceId = async (req, res) => {
+  try {
+    const idCheck = validateObjectIdParam(req.params.appointmentServiceId, 'Mã dịch vụ lịch hẹn');
+    if (!idCheck.isValid) {
+      return res.status(400).json({
+        message: 'Mã dịch vụ lịch hẹn không hợp lệ',
+        errors: idCheck.errors,
+      });
+    }
+
+    const { filename, buffer } = await medicalRecordService.generateMedicalRecordPdf(
+      req.user,
+      idCheck.value
+    );
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
+    return res.status(200).send(buffer);
+  } catch (err) {
+    return handleControllerError(res, err);
+  }
+};
+
+/**
  * GET /api/medical-records/service/:appointmentServiceId
  * Xem bệnh án SOAP của 1 ca khám (kiểm tra quyền riêng tư BR-23)
  */
@@ -159,6 +185,7 @@ module.exports = {
   startConsultation,
   saveDraft,
   completeConsultation,
+  getPdfByServiceId,
   getByServiceId,
   getHistoryByPetId,
 };

@@ -1,3 +1,5 @@
+const PdfPrinter = require('pdfmake');
+const vfsFonts = require('pdfmake/build/vfs_fonts');
 const MedicalRecord = require('../models/MedicalRecord');
 const AppointmentService = require('../models/AppointmentService');
 const AppointmentOrder = require('../models/AppointmentOrder');
@@ -11,6 +13,65 @@ const { createCageAssignment, releaseCageAssignment } = require('./cageAssignmen
 const { isBlank } = require('../validators/medicalRecord.validator');
 
 const MEDICAL_RECORD_CLOUDINARY_FOLDER = 'medical-records';
+const VN_OFFSET_MS = 7 * 60 * 60 * 1000; // UTC+7, giờ Việt Nam
+
+// Dùng sẵn font Roboto trong pdfmake để hiển thị chuẩn tiếng Việt có dấu
+const pdfPrinter = new PdfPrinter({
+  Roboto: {
+    normal: Buffer.from(vfsFonts.pdfMake.vfs['Roboto-Regular.ttf'], 'base64'),
+    bold: Buffer.from(vfsFonts.pdfMake.vfs['Roboto-Medium.ttf'], 'base64'),
+    italics: Buffer.from(vfsFonts.pdfMake.vfs['Roboto-Italic.ttf'], 'base64'),
+    bolditalics: Buffer.from(vfsFonts.pdfMake.vfs['Roboto-MediumItalic.ttf'], 'base64'),
+  },
+});
+
+const RECORD_STATUS_LABELS = {
+  Draft: 'Bản nháp (Draft)',
+  Finalized: 'Đã hoàn tất (Finalized)',
+};
+
+const pad2 = (num) => String(num).padStart(2, '0');
+
+// Định dạng ngày giờ theo giờ Việt Nam (DD/MM/YYYY HH:mm)
+const formatDateTimeVN = (value) => {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  const vnDate = new Date(date.getTime() + VN_OFFSET_MS);
+  const dd = pad2(vnDate.getUTCDate());
+  const mm = pad2(vnDate.getUTCMonth() + 1);
+  const yyyy = vnDate.getUTCFullYear();
+  const hh = pad2(vnDate.getUTCHours());
+  const mi = pad2(vnDate.getUTCMinutes());
+  return `${dd}/${mm}/${yyyy} ${hh}:${mi}`;
+};
+
+// Định dạng ngày (DD/MM/YYYY) cho cả Date (pet.dob) lẫn chuỗi YYYY-MM-DD (order.date)
+const formatDateOnlyVN = (value) => {
+  if (!value) return '—';
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.trim())) {
+    const [yyyy, mm, dd] = value.trim().split('-');
+    return `${dd}/${mm}/${yyyy}`;
+  }
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  const vnDate = new Date(date.getTime() + VN_OFFSET_MS);
+  return `${pad2(vnDate.getUTCDate())}/${pad2(vnDate.getUTCMonth() + 1)}/${vnDate.getUTCFullYear()}`;
+};
+
+const formatDisplayText = (value) => {
+  if (value === undefined || value === null) return '—';
+  const trimmed = String(value).trim();
+  return trimmed || '—';
+};
+
+const formatWeightKg = (weight) => {
+  if (typeof weight !== 'number' || !Number.isFinite(weight)) return '—';
+  return `${weight} kg`;
+};
+
+const sanitizePdfFilename = (raw) =>
+  String(raw || 'medical-record').replace(/[^A-Za-z0-9_-]/g, '');
 
 const httpError = (statusCode, message, errors) => {
   const err = new Error(message);
@@ -690,11 +751,281 @@ const getMedicalHistoryByPetId = async (currentUser, petId) => {
   };
 };
 
+/**
+ * 6. Xuất và tải PDF Phiếu khám bệnh án (GET /api/medical-records/service/:appointmentServiceId/pdf)
+ * - Phân quyền: Veterinarian, Receptionist, Admin, PetOwner.
+ * - Chặn IDOR: PetOwner chỉ được tải phiếu khám của thú cưng thuộc sở hữu của mình.
+ */
+const generateMedicalRecordPdf = async (currentUser, appointmentServiceId) => {
+  const record = await MedicalRecord.findOne({ appointmentServiceId })
+    .populate({
+      path: 'petId',
+      select: 'code name species breed dob weight ownerId',
+      populate: { path: 'ownerId', select: 'code fullName phone' },
+    })
+    .populate({
+      path: 'appointmentServiceId',
+      populate: [
+        { path: 'serviceId', select: 'code name category' },
+        { path: 'assignedStaffId', select: 'code fullName role' },
+        {
+          path: 'orderId',
+          select: 'code date derivedStatus ownerId',
+          populate: { path: 'ownerId', select: 'code fullName phone' },
+        },
+      ],
+    })
+    .lean();
+
+  if (!record) {
+    throw httpError(404, 'Chưa có hồ sơ bệnh án cho dịch vụ khám này');
+  }
+
+  const pet = record.petId || null;
+  const appointmentService = record.appointmentServiceId || null;
+  const order = appointmentService?.orderId || null;
+  const service = appointmentService?.serviceId || null;
+  const assignedStaff = appointmentService?.assignedStaffId || null;
+  const owner = order?.ownerId || pet?.ownerId || null;
+
+  // Chặn IDOR: chủ nuôi chỉ được tải phiếu khám của thú cưng thuộc quyền sở hữu của mình
+  const petOwnerId = pet?.ownerId?._id || pet?.ownerId || order?.ownerId?._id || order?.ownerId;
+  if (currentUser.role === 'PetOwner' && String(petOwnerId) !== String(currentUser.id)) {
+    throw httpError(403, 'Bạn không có quyền truy cập hồ sơ bệnh án của thú cưng này');
+  }
+
+  // Chỉ lấy các chỉ định cận lâm sàng đã hoàn tất (Completed) để in kết quả lên phiếu khám
+  const completedSubtasks = await SubtaskRequest.find({
+    appointmentServiceId,
+    status: 'Completed',
+  })
+    .populate('serviceId', 'code name')
+    .sort({ completedAt: 1, createdAt: 1 })
+    .lean();
+
+  const prescriptions = Array.isArray(record.prescriptions) ? record.prescriptions : [];
+  const staffFullName = formatDisplayText(assignedStaff?.fullName);
+  const exportedAtText = formatDateTimeVN(new Date());
+
+  const content = [
+    { text: 'PHÒNG KHÁM THÚ Y VCMOS', style: 'clinicName', alignment: 'center' },
+    {
+      text: order?.code ? `PHIẾU KHÁM BỆNH (${order.code})` : 'PHIẾU KHÁM BỆNH',
+      style: 'docTitle',
+      alignment: 'center',
+    },
+    {
+      columns: [
+        {
+          width: '50%',
+          stack: [
+            { text: '1. THÔNG TIN PHIẾU KHÁM', style: 'sectionTitle' },
+            { text: `Mã đơn khám: ${formatDisplayText(order?.code)}` },
+            { text: `Ngày khám: ${formatDateOnlyVN(order?.date)}` },
+            { text: `Dịch vụ khám: ${formatDisplayText(service?.name)}` },
+            { text: `Bác sĩ phụ trách: ${staffFullName}` },
+            {
+              text: `Trạng thái bệnh án: ${
+                RECORD_STATUS_LABELS[record.status] || formatDisplayText(record.status)
+              }`,
+            },
+            { text: `Cập nhật lúc: ${formatDateTimeVN(record.updatedAt)}` },
+          ],
+        },
+        {
+          width: '50%',
+          stack: [
+            { text: '2. CHỦ NUÔI & THÚ CƯNG', style: 'sectionTitle' },
+            { text: `Chủ nuôi: ${formatDisplayText(owner?.fullName)}` },
+            { text: `Số điện thoại: ${formatDisplayText(owner?.phone)}` },
+            { text: `Mã thú cưng: ${formatDisplayText(pet?.code)}` },
+            { text: `Tên thú cưng: ${formatDisplayText(pet?.name)}` },
+            {
+              text: `Loài / Giống: ${formatDisplayText(pet?.species)} / ${formatDisplayText(
+                pet?.breed
+              )}`,
+            },
+            { text: `Ngày sinh: ${formatDateOnlyVN(pet?.dob)}` },
+            { text: `Cân nặng: ${formatWeightKg(pet?.weight)}` },
+          ],
+        },
+      ],
+      columnGap: 16,
+      margin: [0, 0, 0, 12],
+    },
+    { text: '3. BỆNH ÁN CHUẨN SOAP', style: 'sectionTitle' },
+    {
+      table: {
+        widths: [145, '*'],
+        body: [
+          [
+            { text: 'S - Triệu chứng / Lý do khám', style: 'labelCell' },
+            { text: formatDisplayText(record.subjectiveNote) },
+          ],
+          [
+            { text: 'O - Khám lâm sàng', style: 'labelCell' },
+            { text: formatDisplayText(record.objectiveNote) },
+          ],
+          [
+            { text: 'A - Chẩn đoán', style: 'labelCell' },
+            { text: formatDisplayText(record.assessment) },
+          ],
+          [
+            { text: 'P - Phác đồ điều trị', style: 'labelCell' },
+            { text: formatDisplayText(record.plan) },
+          ],
+          [
+            { text: 'Ghi chú bổ sung', style: 'labelCell' },
+            { text: formatDisplayText(record.notes) },
+          ],
+        ],
+      },
+      layout: 'lightHorizontalLines',
+      margin: [0, 2, 0, 12],
+    },
+  ];
+
+  // Mục 4: Cận lâm sàng (chỉ in khi có SubtaskRequest đã Completed)
+  if (completedSubtasks.length > 0) {
+    const subtaskRows = completedSubtasks.map((subtask, index) => {
+      const taskLabel = formatDisplayText(subtask.serviceId?.name || subtask.taskType);
+      return [
+        { text: String(index + 1), alignment: 'center' },
+        taskLabel,
+        formatDisplayText(subtask.resultText),
+        formatDateTimeVN(subtask.completedAt),
+      ];
+    });
+
+    content.push(
+      { text: '4. KẾT QUẢ CẬN LÂM SÀNG', style: 'sectionTitle' },
+      {
+        table: {
+          headerRows: 1,
+          widths: [26, 130, '*', 92],
+          body: [
+            [
+              { text: 'STT', style: 'th', alignment: 'center' },
+              { text: 'Chỉ định cận lâm sàng', style: 'th' },
+              { text: 'Kết quả', style: 'th' },
+              { text: 'Hoàn tất lúc', style: 'th' },
+            ],
+            ...subtaskRows,
+          ],
+        },
+        layout: 'lightHorizontalLines',
+        margin: [0, 2, 0, 12],
+      }
+    );
+  }
+
+  // Mục 5: Đơn thuốc (chỉ in khi có danh sách prescriptions)
+  if (prescriptions.length > 0) {
+    const rxSectionNo = completedSubtasks.length > 0 ? 5 : 4;
+    const prescriptionRows = prescriptions.map((item, index) => [
+      { text: String(index + 1), alignment: 'center' },
+      formatDisplayText(item.productNameSnapshot),
+      formatDisplayText(item.unitSnapshot),
+      formatDisplayText(item.dosage),
+      formatDisplayText(item.frequency),
+      {
+        text:
+          typeof item.durationDays === 'number' && Number.isFinite(item.durationDays)
+            ? `${item.durationDays} ngày`
+            : '—',
+        alignment: 'center',
+      },
+      formatDisplayText(item.instructions),
+    ]);
+
+    content.push(
+      { text: `${rxSectionNo}. ĐƠN THUỐC`, style: 'sectionTitle' },
+      {
+        table: {
+          headerRows: 1,
+          widths: [24, '*', 56, 62, 74, 46, 86],
+          body: [
+            [
+              { text: 'STT', style: 'th', alignment: 'center' },
+              { text: 'Tên thuốc', style: 'th' },
+              { text: 'Đơn vị', style: 'th' },
+              { text: 'Liều lượng', style: 'th' },
+              { text: 'Tần suất', style: 'th' },
+              { text: 'Số ngày', style: 'th', alignment: 'center' },
+              { text: 'Hướng dẫn', style: 'th' },
+            ],
+            ...prescriptionRows,
+          ],
+        },
+        layout: 'lightHorizontalLines',
+        margin: [0, 2, 0, 14],
+      }
+    );
+  }
+
+  // Mục 6: Footer ngày xuất phiếu và chữ ký bác sĩ phụ trách
+  content.push(
+    {
+      columns: [
+        { width: '*', text: '' },
+        {
+          width: 210,
+          alignment: 'center',
+          stack: [
+            { text: `Ngày xuất phiếu: ${exportedAtText}`, italics: true, fontSize: 9.5 },
+            { text: 'Bác sĩ phụ trách', bold: true, margin: [0, 4, 0, 0] },
+            { text: '(Ký và ghi rõ họ tên)', italics: true, fontSize: 9, color: '#64748b' },
+            { text: '\n\n\n' },
+            { text: staffFullName, bold: true },
+          ],
+        },
+      ],
+      margin: [0, 10, 0, 14],
+    },
+    {
+      text: 'Cảm ơn quý khách đã tin tưởng Phòng khám Thú y VCMOS!',
+      alignment: 'center',
+      italics: true,
+      fontSize: 9,
+      color: '#64748b',
+    }
+  );
+
+  const docDefinition = {
+    defaultStyle: { font: 'Roboto', fontSize: 9.5, lineHeight: 1.35 },
+    pageMargins: [36, 36, 36, 36],
+    styles: {
+      clinicName: { fontSize: 15, bold: true, color: '#0d9488' },
+      docTitle: { fontSize: 12, bold: true, margin: [0, 4, 0, 12] },
+      sectionTitle: { fontSize: 10.5, bold: true, color: '#0f172a', margin: [0, 8, 0, 4] },
+      labelCell: { bold: true, color: '#334155', fillColor: '#f8fafc' },
+      th: { bold: true, fillColor: '#e2e8f0', fontSize: 9 },
+    },
+    content,
+  };
+
+  const pdfBuffer = await new Promise((resolve, reject) => {
+    const pdfDoc = pdfPrinter.createPdfKitDocument(docDefinition);
+    const chunks = [];
+    pdfDoc.on('data', (chunk) => chunks.push(chunk));
+    pdfDoc.on('end', () => resolve(Buffer.concat(chunks)));
+    pdfDoc.on('error', reject);
+    pdfDoc.end();
+  });
+
+  const fileSuffix = sanitizePdfFilename(order?.code || appointmentServiceId);
+  return {
+    filename: `phieu-kham-${fileSuffix}.pdf`,
+    buffer: pdfBuffer,
+  };
+};
+
 module.exports = {
   startMedicalConsultation,
   saveDraftMedicalRecord,
   completeMedicalConsultation,
   getMedicalRecordByServiceId,
   getMedicalHistoryByPetId,
+  generateMedicalRecordPdf,
 };
 
