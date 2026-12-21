@@ -203,6 +203,13 @@ const createWalkInBooking = async (receptionistId, payload) => {
     if (svc.status !== 'Active') {
       throw httpError(400, `Dịch vụ "${svc.name}" hiện đã ngừng hoạt động`);
     }
+    // Luồng nội trú phải do bác sĩ chỉ định qua /api/inpatient-records sau khi khám
+    if (svc.category === 'Inpatient') {
+      throw httpError(
+        400,
+        `Dịch vụ nội trú "${svc.name}" chỉ được chỉ định bởi bác sĩ sau khi khám, không thể đặt trực tiếp`
+      );
+    }
   }
 
   // 2. Kiểm tra nhân sự được phân công (nếu Lễ tân chọn Bác sĩ / Groomer ngay lúc tạo Walk-in)

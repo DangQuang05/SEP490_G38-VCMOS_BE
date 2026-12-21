@@ -778,6 +778,36 @@ describe('validateCreateOnlineBooking', () => {
         'services[0]: Dịch vụ hiện không hoạt động',
       );
     });
+
+    it('rejects Inpatient category services on online booking', async () => {
+      Service.find.mockReturnValue(
+        query([{ _id: ID2, status: 'Active', category: 'Inpatient', defaultDuration: 480 }]),
+      );
+      await expectReject(
+        validateCreateOnlineBooking(booking()),
+        400,
+        'services[0]: Dịch vụ nội trú chỉ được chỉ định bởi bác sĩ sau khi khám, không thể đặt trực tiếp',
+      );
+    });
+
+    it('rejects Inpatient category service on single add & reception add', async () => {
+      AppointmentOrder.findById.mockReturnValue(query({ isOnline: true, derivedStatus: 'Booked' }));
+      Service.findById.mockReturnValue(query({ status: 'Active', category: 'Inpatient' }));
+      await expectReject(
+        validateCreateAppointmentService({ orderId: ID1, serviceId: ID2 }),
+        400,
+        'Dịch vụ nội trú chỉ được chỉ định bởi bác sĩ sau khi khám, không thể đặt trực tiếp',
+      );
+
+      AppointmentOrder.findById.mockReturnValue(query({ derivedStatus: 'CheckedIn', date: '2026-12-23' }));
+      Invoice.exists.mockResolvedValue(null);
+      Service.findById.mockReturnValue(query({ status: 'Active', category: 'Inpatient', defaultDuration: 480 }));
+      await expectReject(
+        validateCreateReceptionAppointmentService({ orderId: ID1, serviceId: ID2 }),
+        400,
+        'Dịch vụ nội trú chỉ được chỉ định bởi bác sĩ sau khi khám, không thể đặt trực tiếp',
+      );
+    });
   });
 
   describe('total duration vs closing time', () => {
