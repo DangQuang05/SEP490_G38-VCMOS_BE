@@ -1074,25 +1074,25 @@ const generateMedicalRecordPdf = async (currentUser, appointmentServiceId) => {
       columnGap: 16,
       margin: [0, 0, 0, 12],
     },
-    { text: '3. BỆNH ÁN CHUẨN SOAP', style: 'sectionTitle' },
+    { text: '3. BỆNH ÁN', style: 'sectionTitle' },
     {
       table: {
         widths: [145, '*'],
         body: [
           [
-            { text: 'S - Triệu chứng / Lý do khám', style: 'labelCell' },
+            { text: 'Triệu chứng / Lý do khám', style: 'labelCell' },
             { text: formatDisplayText(record.subjectiveNote) },
           ],
           [
-            { text: 'O - Khám lâm sàng', style: 'labelCell' },
+            { text: 'Khám lâm sàng', style: 'labelCell' },
             { text: formatDisplayText(record.objectiveNote) },
           ],
           [
-            { text: 'A - Chẩn đoán', style: 'labelCell' },
+            { text: 'Chẩn đoán', style: 'labelCell' },
             { text: formatDisplayText(record.assessment) },
           ],
           [
-            { text: 'P - Phác đồ điều trị', style: 'labelCell' },
+            { text: 'Phác đồ điều trị', style: 'labelCell' },
             { text: formatDisplayText(record.plan) },
           ],
           [
