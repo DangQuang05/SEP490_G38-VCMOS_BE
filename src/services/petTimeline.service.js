@@ -178,7 +178,7 @@ const getPetTimeline = async (currentUser, petId, filters = {}) => {
     canViewAiAssessments
       ? AiAssessment.find({ petId })
           .select(
-            'symptoms description imageUrls urgency recommendedTimeframe summary redFlags visualFindings possibleCauses advice contraindications recommendedServices bookingNoteDraft disclaimer aiProvider aiModel responseTimeMs createdAt'
+            'symptoms description imageUrls urgency recommendedTimeframe summary redFlags visualFindings possibleCauses advice contraindications recommendedServices bookingNoteDraft disclaimer references safetyRuleTriggered aiProvider aiModel responseTimeMs createdAt'
           )
           .sort({ createdAt: -1 })
           .lean()

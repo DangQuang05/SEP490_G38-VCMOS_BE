@@ -1202,7 +1202,7 @@ const generateMedicalRecordPdf = async (currentUser, appointmentServiceId) => {
     ]);
 
     content.push(
-      { text: `${nextSectionNo}. ĐƠN THUỐC`, style: 'sectionTitle' },
+      { text: `${nextSectionNo}. THUỐC BÁC SĨ KÊ (không phải hóa đơn cuối)`, style: 'sectionTitle' },
       {
         table: {
           headerRows: 1,

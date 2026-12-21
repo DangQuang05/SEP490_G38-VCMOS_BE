@@ -36,6 +36,9 @@ const toSegments = (texts) =>
     .map(tokenize)
     .filter((tokens) => tokens.length > 0);
 
+const NEGATION_WORDS = new Set(['không', 'khong', 'chưa', 'chua', 'chẳng', 'chang', 'ko', 'đừng', 'dung']);
+const NEGATION_BRIDGE_WORDS = new Set(['bị', 'bi', 'có', 'co', 'thấy', 'thay', 'hề', 'he']);
+
 /**
  * Một từ khớp khi giống hệt từ khóa, hoặc khi chủ nuôi gõ KHÔNG DẤU và giống bản bỏ dấu của từ khóa.
  * Không bỏ dấu từ đã gõ có dấu, tránh nhầm "bị tiêu" với "bí tiểu", "nhỏ" với "nho", "tôi" với "toi".
@@ -44,13 +47,38 @@ const isSameWord = (typed, expected) =>
   typed === expected ||
   (typed === removeDiacritics(typed) && typed === removeDiacritics(expected));
 
-/** So khớp theo cụm từ nguyên vẹn (không khớp một phần bên trong từ). */
+/** Kiểm tra ngay trước vị trí khớp từ khóa có từ phủ định ("không khó thở", "không bị co giật"...) hay không. */
+const isPrecededByNegation = (tokens, start) => {
+  if (start <= 0) return false;
+  const prev1 = tokens[start - 1];
+  if (NEGATION_WORDS.has(prev1)) return true;
+  if (start >= 2 && NEGATION_BRIDGE_WORDS.has(prev1) && NEGATION_WORDS.has(tokens[start - 2])) {
+    return true;
+  }
+  return false;
+};
+
+/** Loại bỏ tên thú cưng khỏi câu mô tả trước khi quét từ khóa (tránh tên như "Cà Phê" bị bắt nhầm thành ngộ độc). */
+const stripPetNameFromText = (text, petName) => {
+  const cleanName = String(petName || '').trim();
+  if (cleanName.length < 2) return String(text || '');
+  const escaped = cleanName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return String(text || '').replace(new RegExp(escaped, 'giu'), ' ');
+};
+
+/** So khớp theo cụm từ nguyên vẹn (không khớp một phần bên trong từ và bỏ qua trường hợp phủ định). */
 const matchesAny = (segments, keywords) =>
   toArray(keywords).some((keyword) => {
     const words = tokenize(keyword);
     if (words.length === 0) return false;
+    const keywordStartsWithNegation = NEGATION_WORDS.has(words[0]);
     return segments.some((tokens) =>
-      tokens.some((_, start) => words.every((word, i) => tokens[start + i] !== undefined && isSameWord(tokens[start + i], word)))
+      tokens.some((_, start) => {
+        if (!keywordStartsWithNegation && isPrecededByNegation(tokens, start)) return false;
+        return words.every(
+          (word, i) => tokens[start + i] !== undefined && isSameWord(tokens[start + i], word)
+        );
+      })
     );
   });
 
@@ -106,7 +134,8 @@ const evaluateClinicalKnowledgeBase = (
   kb = knowledgeBase
 ) => {
   const species = normalizeSpecies(petSnapshot.species);
-  const segments = toSegments([description, ...toArray(symptoms)]);
+  const sanitizedDescription = stripPetNameFromText(description, petSnapshot.name);
+  const segments = toSegments([sanitizedDescription, ...toArray(symptoms)]);
 
   let minRequiredUrgency = 'Routine';
   const raiseTo = (urgency) => {
