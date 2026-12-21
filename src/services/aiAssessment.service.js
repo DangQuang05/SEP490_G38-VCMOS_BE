@@ -241,6 +241,8 @@ const createAiAssessment = async (currentUser, { petId, symptoms = [], descripti
     clinicalContextSummary: clinicContext.summaryStats,
     bookingNoteDraft: aiResult.bookingNoteDraft,
     disclaimer: aiResult.disclaimer,
+    references: aiResult.references,
+    safetyRuleTriggered: aiResult.safetyRuleTriggered,
     aiProvider: aiResult.aiProvider,
     aiModel: aiResult.aiModel,
     responseTimeMs: aiResult.responseTimeMs,

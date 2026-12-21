@@ -1,3 +1,8 @@
+const {
+  URGENCY_RANK,
+  evaluateClinicalKnowledgeBase,
+} = require('./veterinaryTriageRules');
+
 const AI_DISCLAIMER =
   'Kết quả AI chỉ mang tính tham khảo và không thay thế chẩn đoán của bác sĩ thú y.'; // MSG33
 const AI_BUSY_MESSAGE = 'Dịch vụ AI đang bận. Vui lòng thử lại sau.'; // MSG34
@@ -118,6 +123,47 @@ const normalizeUrgency = (rawUrgency) => {
   return 'Monitor';
 };
 
+/** Gộp danh sách bắt buộc từ KB lên đầu, loại các câu trùng nhau. */
+const mergeUniqueStrings = (mandatory = [], fromAi = []) => {
+  const seen = new Set();
+  return [...mandatory, ...fromAi].filter((item) => {
+    const key = item.normalize('NFC').toLowerCase().replace(/[\s.!;,]+$/, '').trim();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+};
+
+/** Chỉ đưa các mục KB trúng khớp vào prompt để tiết kiệm token. */
+const buildKnowledgeBaseLines = (kbEvaluation) => {
+  const items = [
+    ...(kbEvaluation?.matchedRedFlags || []),
+    ...(kbEvaluation?.matchedToxins || []),
+    ...(kbEvaluation?.matchedGuidelines || []),
+  ];
+  if (items.length === 0) return [];
+
+  const join = (value) => [].concat(value || []).join('; ');
+  const lines = items.map((item) =>
+    [
+      `- ${item.title || item.name || item.labelVi || item.symptomCode || item.symptom || item.id || 'Hướng dẫn triệu chứng'}`,
+      item.clinicalSummary && `Tóm tắt: ${join(item.clinicalSummary)}`,
+      item.monitorCriteria && `Tiêu chí theo dõi: ${join(item.monitorCriteria)}`,
+      item.urgentEscalationCriteria && `Tiêu chí cấp cứu: ${join(item.urgentEscalationCriteria)}`,
+      item.firstAid && `Sơ cứu: ${join(item.firstAid)}`,
+      item.safeHomeCare && `Chăm sóc tại nhà: ${join(item.safeHomeCare)}`,
+      item.contraindication && `Chống chỉ định: ${join(item.contraindication)}`,
+    ]
+      .filter(Boolean)
+      .join(' | ')
+  );
+
+  return [
+    '=== HƯỚNG DẪN LÂM SÀNG & AN TOÀN ÁP DỤNG (FDA / WSAVA / MSD VET MANUAL / CORNELL / ASPCA) ===',
+    ...lines,
+  ];
+};
+
 /**
  * Dựng System Instruction + User Prompt theo chuẩn AAHA / AVMA Veterinary Teletriage Guidelines,
  * nhúng đầy đủ hồ sơ thú cưng, tiền sử SOAP/nội trú/cận lâm sàng và dịch vụ thật của phòng khám VCMOS.
@@ -128,6 +174,7 @@ const buildVeterinaryTriagePrompt = ({
   description = '',
   clinicContext = {},
   hasImages = false,
+  kbEvaluation = null,
 }) => {
   const systemInstruction = [
     'Bạn là Trợ lý Sàng lọc Sức khỏe Thú y Tham khảo (Veterinary Teletriage Assistant) của Phòng khám Thú y VCMOS.',
@@ -140,7 +187,8 @@ const buildVeterinaryTriagePrompt = ({
     '3. Kiểm tra kỹ dị ứng và tiền sử bệnh án (SOAP, thuốc từng dùng, nội trú, cận lâm sàng) được cung cấp để cảnh báo phù hợp.',
     '4. Luôn cung cấp phần "contraindications": những điều chủ nuôi TUYỆT ĐỐI KHÔNG ĐƯỢC LÀM tại nhà để tránh gây hại thêm cho thú cưng (ví dụ: không tự cho uống Paracetamol/Ibuprofen của người, không ép ăn/uống khi đang nôn cấp).',
     '5. Khi gợi ý dịch vụ của phòng khám ("recommendedServiceCodes"), CHỈ ĐƯỢC chọn mã "code" từ danh sách dịch vụ Active có thật do hệ thống VCMOS cung cấp bên dưới.',
-    '6. Trả về DUY NHẤT một JSON object hợp lệ bằng tiếng Việt (không kèm giải thích ngoài JSON) theo cấu trúc:',
+    '6. Ưu tiên tuân thủ các cảnh báo cờ đỏ / độc chất mà hệ thống đã nhận diện trong phần hướng dẫn lâm sàng (nếu có); KHÔNG ĐƯỢC mâu thuẫn với các chống chỉ định đã nêu.',
+    '7. Trả về DUY NHẤT một JSON object hợp lệ bằng tiếng Việt (không kèm giải thích ngoài JSON) theo cấu trúc:',
     '{',
     '  "urgency": "Urgent" | "Monitor" | "Routine",',
     '  "recommendedTimeframe": "Chuỗi ngắn nêu rõ khung giờ nên đưa đi khám",',
@@ -207,6 +255,8 @@ const buildVeterinaryTriagePrompt = ({
     `- Mô tả chi tiết từ chủ nuôi: ${description}`,
     `- Hình ảnh đính kèm: ${hasImages ? 'Có ảnh chụp đính kèm để quan sát trực quan' : 'Không có ảnh đính kèm (để visualFindings = [])'}`,
     '',
+    ...buildKnowledgeBaseLines(kbEvaluation),
+    '',
     '=== TIỀN SỬ Y TẾ TỪ HỒ SƠ PHÒNG KHÁM VCMOS ===',
     medicalLines.length > 0 ? medicalLines.join('\n') : '- Chưa có bệnh án SOAP trước đây.',
     subtaskLines.length > 0 ? `Kết quả cận lâm sàng gần đây:\n${subtaskLines.join('\n')}` : '',
@@ -265,13 +315,21 @@ const extractJsonObject = (rawText) => {
  */
 const parseAndNormalizeAiJson = (
   rawText,
-  { activeServices = [], petSnapshot = {}, symptoms = [], description = '' } = {}
+  { activeServices = [], petSnapshot = {}, symptoms = [], description = '', kbEvaluation = null } = {}
 ) => {
   const parsed = extractJsonObject(rawText);
 
-  const urgency = normalizeUrgency(parsed.urgency);
+  // Hậu kiểm an toàn: chỉ nâng mức theo Knowledge Base, tuyệt đối không hạ mức của AI
+  const aiUrgency = normalizeUrgency(parsed.urgency);
+  const minUrgency = kbEvaluation?.minRequiredUrgency || 'Routine';
+  const safetyRuleTriggered = URGENCY_RANK[minUrgency] > URGENCY_RANK[aiUrgency];
+  const urgency = safetyRuleTriggered ? minUrgency : aiUrgency;
+
+  // Khi bị nâng mức, khung giờ của AI không còn phù hợp nên dùng khung giờ mặc định
   const recommendedTimeframe =
-    typeof parsed.recommendedTimeframe === 'string' && parsed.recommendedTimeframe.trim()
+    !safetyRuleTriggered &&
+    typeof parsed.recommendedTimeframe === 'string' &&
+    parsed.recommendedTimeframe.trim()
       ? parsed.recommendedTimeframe.trim()
       : DEFAULT_TIMEFRAME_BY_URGENCY[urgency];
 
@@ -281,7 +339,10 @@ const parseAndNormalizeAiJson = (
       ? parsed.summary.trim()
       : `Kết quả sàng lọc sơ bộ cho bé ${petDisplayName}: mức độ ưu tiên ${urgency}. Vui lòng theo dõi và tham khảo ý kiến bác sĩ thú y.`;
 
-  const redFlags = toCleanStringList(parsed.redFlags);
+  const redFlags = mergeUniqueStrings(
+    kbEvaluation?.mandatoryRedFlags,
+    toCleanStringList(parsed.redFlags)
+  );
   const visualFindings = toCleanStringList(parsed.visualFindings);
 
   let possibleCauses = toCleanStringList(parsed.possibleCauses);
@@ -303,6 +364,11 @@ const parseAndNormalizeAiJson = (
       'Tuyệt đối không tự ý cho thú cưng uống thuốc của người (như Paracetamol, Ibuprofen) hoặc dùng thuốc cũ khi chưa có chỉ định của bác sĩ thú y.',
     ];
   }
+
+  contraindications = mergeUniqueStrings(
+    kbEvaluation?.mandatoryContraindications,
+    contraindications
+  );
 
   // Đối chiếu mã/tên dịch vụ gợi ý với danh mục Active thật của phòng khám VCMOS
   const serviceByCode = new Map();
@@ -372,6 +438,8 @@ const parseAndNormalizeAiJson = (
     recommendedServices: matchedServices,
     bookingNoteDraft,
     disclaimer: AI_DISCLAIMER,
+    references: kbEvaluation?.references || [],
+    safetyRuleTriggered,
   };
 };
 
@@ -581,12 +649,20 @@ const analyzePetHealthWithAi = async ({
     throw createAiError(AI_BUSY_MESSAGE, 503);
   }
 
+  const kbEvaluation = evaluateClinicalKnowledgeBase({
+    petSnapshot,
+    symptoms,
+    description,
+    clinicContext,
+  });
+
   const { systemInstruction, userPrompt } = buildVeterinaryTriagePrompt({
     petSnapshot,
     symptoms,
     description,
     clinicContext,
     hasImages,
+    kbEvaluation,
   });
 
   const startedAt = Date.now();
@@ -634,6 +710,7 @@ const analyzePetHealthWithAi = async ({
         petSnapshot,
         symptoms,
         description,
+        kbEvaluation,
       });
 
       const totalElapsedMs = Date.now() - startedAt;
