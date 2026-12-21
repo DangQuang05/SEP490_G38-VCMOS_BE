@@ -17,6 +17,7 @@ const AppointmentOrder = require('../src/models/AppointmentOrder');
 const AppointmentService = require('../src/models/AppointmentService');
 const MedicalRecord = require('../src/models/MedicalRecord');
 const SubtaskRequest = require('../src/models/SubtaskRequest');
+const InpatientRecord = require('../src/models/InpatientRecord');
 const Room = require('../src/models/Room');
 const cloudinary = require('../src/config/cloudinary');
 
@@ -904,7 +905,25 @@ describe('MedicalRecord Workflow (/api/medical-records)', () => {
         status: 'Active',
       });
 
-      // Ca 1: Đầy đủ SOAP + Cận lâm sàng Completed (và 1 Pending bị loại) + Đơn thuốc
+      const groomingService = await Service.create({
+        code: 'SRV-PDF02',
+        name: 'Tắm vệ sinh & sấy lông',
+        category: 'Grooming',
+        basePrice: 120000,
+        durationMinutes: 45,
+        status: 'Active',
+      });
+
+      const inpatientCage = await Cage.create({
+        label: 'NT-PDF01',
+        size: 'L',
+        zone: 'InpatientWard',
+        gridRow: 1,
+        gridCol: 1,
+        status: 'Available',
+      });
+
+      // Ca 1: Đầy đủ SOAP + ảnh lâm sàng + Cận lâm sàng Completed kèm ảnh + Đơn thuốc + Nội trú + GroomingNote
       const fullOrder = await AppointmentOrder.create({
         code: 'APO-PDF001',
         ownerId: ownerUser._id,
@@ -921,6 +940,22 @@ describe('MedicalRecord Workflow (/api/medical-records)', () => {
         sequenceNo: 1,
         status: 'Done',
       });
+      // Dịch vụ Grooming đi kèm trong cùng đơn khám (có groomingNote + ảnh trước/sau)
+      await AppointmentService.create({
+        orderId: fullOrder._id,
+        serviceId: groomingService._id,
+        assignedStaffId: groomerUser._id,
+        sequenceNo: 2,
+        status: 'Done',
+        groomingNote: {
+          beforeNote: 'Lông hơi rối vùng tai và đuôi',
+          afterNote: 'Đã gỡ rối, tắm sạch và sấy khô hoàn toàn',
+          beforePhotoUrl: 'https://res.cloudinary.com/demo/image/upload/v1/groom/before.webp',
+          afterPhotoUrl: 'https://res.cloudinary.com/demo/image/upload/v1/groom/after.png',
+          recommendations: 'Chải lông 2 ngày/lần để tránh bết lông',
+          createdAt: new Date('2026-12-20T04:15:00.000Z'),
+        },
+      });
       await MedicalRecord.create({
         appointmentServiceId: fullServiceDoc._id,
         petId: petDoc._id,
@@ -929,6 +964,10 @@ describe('MedicalRecord Workflow (/api/medical-records)', () => {
         assessment: 'Viêm đường tiêu hóa mức độ nhẹ',
         plan: 'Uống kháng sinh 5 ngày và theo dõi ăn uống',
         notes: 'Tái khám sau 5 ngày nếu chưa cải thiện',
+        imageUrls: [
+          'https://res.cloudinary.com/demo/image/upload/v1/medical-records/exam1.png',
+          'https://res.cloudinary.com/demo/image/upload/v1/medical-records/exam2.webp',
+        ],
         prescriptions: [
           {
             productId: activeMedicine._id,
@@ -953,6 +992,7 @@ describe('MedicalRecord Workflow (/api/medical-records)', () => {
           taskType: 'Xét nghiệm máu',
           instructions: 'Kiểm tra bạch cầu',
           resultText: 'Bạch cầu tăng nhẹ 18.5 K/uL, hồng cầu bình thường',
+          resultImageUrl: 'https://res.cloudinary.com/demo/image/upload/v1/subtasks/blood.png',
           status: 'Completed',
           completedAt: new Date('2026-12-20T03:30:00.000Z'),
         },
@@ -965,6 +1005,31 @@ describe('MedicalRecord Workflow (/api/medical-records)', () => {
           status: 'Pending',
         },
       ]);
+      await InpatientRecord.create({
+        petId: petDoc._id,
+        orderId: fullOrder._id,
+        attendingVetId: vetUser._id,
+        cageId: inpatientCage._id,
+        initialDiagnosis: 'Viêm dạ dày ruột cần truyền dịch theo dõi',
+        treatmentPlan: 'Truyền Ringer Lactate và theo dõi thân nhiệt mỗi 6 giờ',
+        admittedAt: new Date('2026-12-20T04:30:00.000Z'),
+        dischargedAt: new Date('2026-12-21T03:00:00.000Z'),
+        status: 'Discharged',
+        dailyLogs: [
+          {
+            date: '2026-12-20',
+            recordedById: vetUser._id,
+            observations: 'Bé tỉnh táo hơn sau truyền dịch, hết nôn',
+            notes: 'Tiếp tục theo dõi qua đêm',
+          },
+          {
+            date: '2026-12-21',
+            recordedById: vetUser._id,
+            observations: 'Ăn hết khẩu phần cháo loãng, thân nhiệt 38.5°C',
+            notes: 'Đủ điều kiện xuất viện',
+          },
+        ],
+      });
 
       // Ca 2: Tối thiểu — không có cận lâm sàng Completed và không có đơn thuốc
       const minOrder = await AppointmentOrder.create({
@@ -1037,24 +1102,57 @@ describe('MedicalRecord Workflow (/api/medical-records)', () => {
       expect(idorRes.status).toBe(403);
     });
 
-    it('cho phép Veterinarian, Receptionist, Admin và đúng PetOwner tải file PDF hợp lệ (đầy đủ SOAP, cận lâm sàng, đơn thuốc)', async () => {
-      const allowedTokens = [vetToken, receptionistToken, adminToken, ownerToken];
+    it('cho phép Veterinarian, Receptionist, Admin và đúng PetOwner tải file PDF hợp lệ (đầy đủ SOAP, ảnh, cận lâm sàng, đơn thuốc, nội trú, groomingNote)', async () => {
+      // PNG 1x1 hợp lệ để kiểm tra pdfmake nhúng trực tiếp hình ảnh từ Cloudinary (gồm cả chuyển WebP -> f_jpg)
+      const tinyPng = Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=',
+        'base64'
+      );
+      const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({
+        ok: true,
+        arrayBuffer: async () => tinyPng.buffer.slice(tinyPng.byteOffset, tinyPng.byteOffset + tinyPng.byteLength),
+      });
 
-      for (const token of allowedTokens) {
-        const res = await request(app)
-          .get(`/api/medical-records/service/${fullServiceDoc._id}/pdf`)
-          .set('Authorization', `Bearer ${token}`);
+      try {
+        const allowedTokens = [vetToken, receptionistToken, adminToken, ownerToken];
 
-        expect(res.status).toBe(200);
-        expect(res.headers['content-type']).toContain('application/pdf');
-        expect(res.headers['content-disposition']).toContain('phieu-kham-APO-PDF001.pdf');
-        const buf = Buffer.from(res.body);
-        expect(buf.toString('utf8', 0, 4)).toBe('%PDF');
-        expect(buf.length).toBeGreaterThan(1000);
+        for (const token of allowedTokens) {
+          const res = await request(app)
+            .get(`/api/medical-records/service/${fullServiceDoc._id}/pdf`)
+            .set('Authorization', `Bearer ${token}`);
+
+          expect(res.status).toBe(200);
+          expect(res.headers['content-type']).toContain('application/pdf');
+          expect(res.headers['content-disposition']).toContain('phieu-kham-APO-PDF001.pdf');
+          const buf = Buffer.from(res.body);
+          expect(buf.toString('utf8', 0, 4)).toBe('%PDF');
+          expect(buf.length).toBeGreaterThan(1500);
+        }
+
+        // Xác nhận URL Cloudinary đã được tự động thêm f_jpg,q_auto,w_900 khi tải ảnh nhúng PDF
+        const fetchedUrls = fetchSpy.mock.calls.map(([url]) => url);
+        expect(fetchedUrls.some((u) => u.includes('/image/upload/f_jpg,q_auto,w_900/'))).toBe(true);
+      } finally {
+        fetchSpy.mockRestore();
       }
     });
 
-    it('xuất PDF bình thường khi bệnh án không có cận lâm sàng Completed và không có đơn thuốc', async () => {
+    it('vẫn xuất PDF 200 hợp lệ (fallback sang link) khi ảnh từ Cloudinary bị lỗi mạng', async () => {
+      const fetchSpy = jest.spyOn(global, 'fetch').mockRejectedValue(new Error('Network timeout'));
+      try {
+        const res = await request(app)
+          .get(`/api/medical-records/service/${fullServiceDoc._id}/pdf`)
+          .set('Authorization', `Bearer ${vetToken}`);
+
+        expect(res.status).toBe(200);
+        expect(res.headers['content-type']).toContain('application/pdf');
+        expect(Buffer.from(res.body).toString('utf8', 0, 4)).toBe('%PDF');
+      } finally {
+        fetchSpy.mockRestore();
+      }
+    });
+
+    it('xuất PDF bình thường khi bệnh án không có cận lâm sàng Completed, đơn thuốc, nội trú hay groomingNote', async () => {
       const res = await request(app)
         .get(`/api/medical-records/service/${minimalServiceDoc._id}/pdf`)
         .set('Authorization', `Bearer ${ownerToken}`);
