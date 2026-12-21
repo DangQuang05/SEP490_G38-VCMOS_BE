@@ -27,6 +27,16 @@ const recommendedServiceSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const referenceSchema = new mongoose.Schema(
+  {
+    sourceId: { type: String, default: null },
+    organization: { type: String, required: true },
+    title: { type: String, required: true },
+    url: { type: String, required: true },
+  },
+  { _id: false }
+);
+
 const clinicalContextSummarySchema = new mongoose.Schema(
   {
     recentVisitsCount: { type: Number, default: 0 },
@@ -73,6 +83,8 @@ const aiAssessmentSchema = new mongoose.Schema(
     clinicalContextSummary: { type: clinicalContextSummarySchema, default: () => ({}) },
     bookingNoteDraft: { type: String, default: '' },
     disclaimer: { type: String, required: true },
+    references: { type: [referenceSchema], default: [] },
+    safetyRuleTriggered: { type: Boolean, default: false },
     aiProvider: { type: String, enum: ['gemini', 'groq'], required: true },
     aiModel: { type: String, required: true },
     responseTimeMs: { type: Number, required: true, min: 0 },

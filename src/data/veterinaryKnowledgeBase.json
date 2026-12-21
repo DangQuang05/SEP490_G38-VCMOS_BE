@@ -1,0 +1,475 @@
+{
+  "metadata": {
+    "version": "1.0.0",
+    "lastReviewed": "2026-12-21",
+    "language": "vi",
+    "intendedUse": "Sàng lọc sức khỏe thú y tham khảo (Veterinary Teletriage) và hướng dẫn an toàn ban đầu cho chủ nuôi. KHÔNG dùng để chẩn đoán khẳng định và KHÔNG kê đơn thuốc (BR-20).",
+    "copyrightAndLegalNotice": "Nội dung mô tả tiếng Việt được biên soạn mới dưới dạng tri thức y khoa thực chứng có cấu trúc (structured clinical facts), không sao chép nguyên văn (no verbatim copying) tài liệu có bản quyền. Các tài liệu của U.S. FDA (.gov) thuộc phạm vi công cộng (Public Domain theo 17 U.S.C. § 105); các nguồn học thuật/hiệp hội quốc tế khác (WSAVA, MSD Veterinary Manual, Cornell Feline Health Center, ASPCA) được dẫn nguồn tham chiếu công khai nhằm đảm bảo tính minh bạch và truy xuất nguồn gốc.",
+    "triageLevels": {
+      "Urgent": {
+        "color": "Red",
+        "labelVi": "Khẩn cấp",
+        "timeframeVi": "Đưa thú cưng đến phòng khám thú y cấp cứu ngay lập tức (trong vòng 1–2 giờ tới)",
+        "criteriaSummary": "Có dấu hiệu đe dọa tính mạng, rối loạn hô hấp/tuần hoàn/thần kinh, bí tiểu, chấn thương nặng hoặc nghi ngờ tiếp xúc chất độc nguy hiểm."
+      },
+      "Monitor": {
+        "color": "Yellow",
+        "labelVi": "Cần theo dõi",
+        "timeframeVi": "Theo dõi sát sinh hiệu và đặt lịch khám chuyên khoa trong vòng 24–48 giờ",
+        "criteriaSummary": "Triệu chứng thực thể rõ ràng, kéo dài hoặc tái diễn nhưng thú cưng vẫn tỉnh táo, chưa có dấu hiệu sốc; hoặc thú cưng thuộc nhóm nguy cơ cao (nhỏ tuổi, lớn tuổi, có bệnh nền, đang/vừa nội trú)."
+      },
+      "Routine": {
+        "color": "Green",
+        "labelVi": "Thông thường",
+        "timeframeVi": "Tiếp tục theo dõi tại nhà và đặt lịch kiểm tra định kỳ nếu triệu chứng không thuyên giảm",
+        "criteriaSummary": "Biểu hiện nhẹ, mới khởi phát, thú cưng vẫn tỉnh táo ăn uống bình thường hoặc nhu cầu chăm sóc dự phòng."
+      }
+    },
+    "sourcesRegistry": {
+      "FDA_DANGEROUS_ITEMS": {
+        "organization": "U.S. Food and Drug Administration (FDA — Center for Veterinary Medicine)",
+        "title": "Potentially Dangerous Items for Your Pet",
+        "accessType": "Public Domain (U.S. Federal Government .gov)",
+        "url": "https://www.fda.gov/animal-veterinary/animal-health-literacy/potentially-dangerous-items-your-pet"
+      },
+      "FDA_XYLITOL": {
+        "organization": "U.S. Food and Drug Administration (FDA)",
+        "title": "Paws Off Xylitol; It's Dangerous for Dogs",
+        "accessType": "Public Domain (U.S. Federal Government .gov)",
+        "url": "https://www.fda.gov/consumers/consumer-updates/paws-xylitol-its-dangerous-dogs"
+      },
+      "FDA_PAIN_RELIEVERS": {
+        "organization": "U.S. Food and Drug Administration (FDA — Center for Veterinary Medicine)",
+        "title": "Get the Facts about Pain Relievers for Pets",
+        "accessType": "Public Domain (U.S. Federal Government .gov)",
+        "url": "https://www.fda.gov/animal-veterinary/animal-health-literacy/get-facts-about-pain-relievers-pets"
+      },
+      "FDA_LILIES": {
+        "organization": "U.S. Food and Drug Administration (FDA — Center for Veterinary Medicine)",
+        "title": "Lovely Lilies and Curious Cats: A Dangerous Combination",
+        "accessType": "Public Domain (U.S. Federal Government .gov)",
+        "url": "https://www.fda.gov/animal-veterinary/animal-health-literacy/lovely-lilies-and-curious-cats-dangerous-combination"
+      },
+      "WSAVA_GUIDELINES": {
+        "organization": "World Small Animal Veterinary Association (WSAVA)",
+        "title": "WSAVA Global Veterinary Guidelines",
+        "accessType": "Open Public Veterinary Guidelines (Reference Attribution)",
+        "url": "https://wsava.org/global-guidelines/"
+      },
+      "MSD_VET_MANUAL": {
+        "organization": "MSD Veterinary Manual (Merck Veterinary Manual)",
+        "title": "MSD Veterinary Manual — Emergency Medicine & Clinical Triage Reference",
+        "accessType": "Open Public Clinical Reference (Reference Attribution)",
+        "url": "https://www.msdvetmanual.com/"
+      },
+      "CORNELL_FELINE": {
+        "organization": "Cornell University College of Veterinary Medicine — Feline Health Center",
+        "title": "Feline Health Topics (Respiratory, Urinary & Emergency Care)",
+        "accessType": "Public Academic Education Resource (Reference Attribution)",
+        "url": "https://www.vet.cornell.edu/departments-centers-and-institutes/cornell-feline-health-center/health-information/feline-health-topics"
+      },
+      "ASPCA_TOXIC_FOODS": {
+        "organization": "ASPCA Animal Poison Control Center (APCC)",
+        "title": "People Foods to Avoid Feeding Your Pets",
+        "accessType": "Public Pet Safety Resource (Reference Attribution)",
+        "url": "https://www.aspca.org/pet-care/animal-poison-control/people-foods-avoid-feeding-your-pets"
+      }
+    }
+  },
+  "globalContraindications": [
+    "Tuyệt đối không tự ý cho thú cưng uống thuốc của người (Paracetamol, Ibuprofen, Aspirin, thuốc cảm cúm...) khi chưa có chỉ định trực tiếp của bác sĩ thú y.",
+    "Không tự ý gây nôn tại nhà bằng oxy già, muối hoặc hóa chất vì có thể gây bỏng thực quản, ngộ độc natri hoặc sặc vào phổi.",
+    "Không ép thú cưng ăn hoặc bơm nước vào miệng khi bé đang nôn liên tục, khó thở, co giật hoặc lơ mơ."
+  ],
+  "redFlags": [
+    {
+      "id": "RF_RESPIRATORY_DISTRESS",
+      "species": ["Dog", "Cat"],
+      "minUrgency": "Urgent",
+      "title": "Suy hô hấp cấp / Khó thở / Tím tái niêm mạc",
+      "keywords": [
+        "khó thở", "kho tho", "thở gấp", "tho gap", "thở bụng", "tho bung",
+        "tím tái", "tim tai", "lưỡi tím", "luoi tim", "nướu tím", "nuou tim",
+        "ngạt thở", "ngat tho", "thở rít", "tho rit", "thở khò khè nặng"
+      ],
+      "clinicalSummary": "Dấu hiệu thiếu oxy cấp tính có thể nhanh chóng diễn tiến sang ngừng hô hấp - tuần hoàn nếu không được cấp cứu oxy kịp thời.",
+      "firstAid": "Giữ thú cưng ở tư thế thoải mái nhất, nơi thoáng mát, hạn chế kích thích hoặc bế ép vùng ngực, đưa đến phòng khám cấp cứu ngay.",
+      "contraindication": "Không ép thú cưng nằm ngửa, không nhỏ nước hay thuốc vào miệng khi đang khó thở.",
+      "sourceIds": ["MSD_VET_MANUAL", "CORNELL_FELINE"]
+    },
+    {
+      "id": "RF_CAT_OPEN_MOUTH_BREATHING",
+      "species": ["Cat"],
+      "minUrgency": "Urgent",
+      "title": "Thở há miệng ở mèo",
+      "keywords": [
+        "thở há miệng", "tho ha mieng", "há miệng thở", "ha mieng tho",
+        "hổn hển", "hon hen", "le lưỡi thở", "le luoi tho"
+      ],
+      "clinicalSummary": "Khác với chó, mèo hiếm khi thở há miệng khi nghỉ ngơi; đây là dấu hiệu cảnh báo suy hô hấp, bệnh tim mạch hoặc stress cực độ cần cấp cứu ngay.",
+      "firstAid": "Đặt mèo vào lồng vận chuyển thoáng khí, giữ yên tĩnh tối đa và đưa đến cơ sở thú y cấp cứu ngay lập tức.",
+      "contraindication": "Không tiếp tục chọc ghẹo, tắm hoặc ép giữ mèo làm tăng tiêu thụ oxy.",
+      "sourceIds": ["CORNELL_FELINE", "MSD_VET_MANUAL"]
+    },
+    {
+      "id": "RF_GDV_BLOAT",
+      "species": ["Dog"],
+      "minUrgency": "Urgent",
+      "title": "Chướng bụng cấp kèm nôn khan (nghi ngờ giãn/xoắn dạ dày GDV)",
+      "keywords": [
+        "chướng bụng", "chuong bung", "bụng căng cứng", "bung cang cung",
+        "nôn khan", "non khan", "cố nôn không ra", "co non khong ra",
+        "xoắn dạ dày", "xoan da day", "phình bụng nhanh", "phinh bung nhanh"
+      ],
+      "clinicalSummary": "Nôn khan không ra dịch kèm bụng phình to, căng cứng (đặc biệt ở chó giống lớn/ngực sâu) là tình trạng cấp cứu ngoại khoa đe dọa tính mạng trong vài giờ.",
+      "firstAid": "Đưa chó đến bệnh viện thú y có khả năng cấp cứu/phẫu thuật ngay lập tức, gọi báo trước khi di chuyển.",
+      "contraindication": "Không cho ăn, không cho uống thêm nước, không xoa bóp mạnh vùng bụng hoặc tự dùng thuốc tiêu hóa.",
+      "sourceIds": ["MSD_VET_MANUAL"]
+    },
+    {
+      "id": "RF_URINARY_OBSTRUCTION",
+      "species": ["Cat", "Dog"],
+      "minUrgency": "Urgent",
+      "title": "Bí tiểu cấp tính / Tắc nghẽn niệu đạo",
+      "keywords": [
+        "bí tiểu", "bi tieu", "không đi tiểu được", "khong di tieu duoc",
+        "rặn tiểu không ra", "ran tieu khong ra", "vào khay cát liên tục không ra",
+        "tắc tiểu", "tac tieu", "không tiểu được", "khong tieu duoc",
+        "kêu đau khi đi tiểu", "keu dau khi di tieu"
+      ],
+      "clinicalSummary": "Tắc nghẽn đường tiểu (rất phổ biến ở mèo đực) gây tích tụ độc tố và tăng kali máu nhanh chóng, có thể dẫn đến loạn nhịp tim hoặc vỡ bàng quang trong 24–48 giờ.",
+      "firstAid": "Đưa thú cưng đi thông tiểu và ổn định điện giải tại phòng khám thú y ngay lập tức.",
+      "contraindication": "Tuyệt đối không tự ý bóp nắn bụng/bàng quang tại nhà vì có thể gây vỡ bàng quang.",
+      "sourceIds": ["CORNELL_FELINE", "MSD_VET_MANUAL"]
+    },
+    {
+      "id": "RF_SEIZURES",
+      "species": ["Dog", "Cat"],
+      "minUrgency": "Urgent",
+      "title": "Co giật kéo dài hoặc co giật liên tiếp",
+      "keywords": [
+        "co giật", "co giat", "động kinh", "dong kinh", "sùi bọt mép", "sui bot mep",
+        "giật cứng người", "giat cung nguoi", "run giật mất ý thức", "co cứng toàn thân"
+      ],
+      "clinicalSummary": "Cơn co giật kéo dài hoặc lặp lại nhiều lần trong 24 giờ có nguy cơ gây tăng thân nhiệt ác tính và tổn thương não không hồi phục.",
+      "firstAid": "Dọn sạch vật cứng xung quanh để tránh va đập, ghi nhận thời lượng cơn giật (có thể quay video ngắn), giữ thoáng mát và đưa đi cấp cứu ngay.",
+      "contraindication": "Không đưa tay vào miệng thú cưng khi đang co giật (dễ bị cắn nặng), không nhỏ thuốc hay nước vào miệng.",
+      "sourceIds": ["MSD_VET_MANUAL"]
+    },
+    {
+      "id": "RF_COLLAPSE_UNCONSCIOUS",
+      "species": ["Dog", "Cat"],
+      "minUrgency": "Urgent",
+      "title": "Sụp đổ / Bất tỉnh / Nướu trắng bệch (nghi sốc)",
+      "keywords": [
+        "bất tỉnh", "bat tinh", "ngất xỉu", "ngat xiu", "sụp đổ", "sup do",
+        "không đứng dậy được", "khong dung day duoc", "nằm liệt", "nam liet",
+        "nướu trắng", "nuou trang", "lợi nhợt nhạt", "loi nhot nhat", "hôn mê", "hon me"
+      ],
+      "clinicalSummary": "Trạng thái suy sụp đột ngột, mất phản xạ hoặc niêm mạc trắng bệch là dấu hiệu điển hình của sốc tuần hoàn, xuất huyết nội, hạ đường huyết nặng hoặc suy tim cấp.",
+      "firstAid": "Giữ ấm nhẹ bằng khăn mỏng, đặt đầu cổ thẳng để thông thoáng đường thở và vận chuyển cấp cứu ngay lập tức.",
+      "contraindication": "Không cố ép uống nước đường hoặc thức ăn khi thú cưng không còn tỉnh táo hoàn toàn.",
+      "sourceIds": ["MSD_VET_MANUAL"]
+    },
+    {
+      "id": "RF_SEVERE_BLEEDING_TRAUMA",
+      "species": ["Dog", "Cat"],
+      "minUrgency": "Urgent",
+      "title": "Xuất huyết nặng hoặc chấn thương nghiêm trọng",
+      "keywords": [
+        "chảy máu nhiều", "chay mau nhieu", "xuất huyết", "xuat huyet",
+        "xe tông", "xe tong", "tai nạn", "tai nan", "rơi từ tầng", "roi tu tang",
+        "ngã cao", "nga cao", "bị cắn rách", "bi can rach", "gãy xương hở", "gay xuong ho"
+      ],
+      "clinicalSummary": "Chấn thương lực mạnh có thể gây xuất huyết nội, tràn khí màng phổi hoặc tổn thương nội tạng ngay cả khi bên ngoài ít vết thương rõ ràng.",
+      "firstAid": "Dùng gạc/khăn sạch ấn nhẹ liên tục lên vị trí chảy máu ngoài; cố định nhẹ thú cưng trên mặt phẳng khi di chuyển đến phòng khám cấp cứu.",
+      "contraindication": "Không tự ý bôi thuốc đỏ, cồn, bột đắp lên vết thương sâu hoặc tự cho uống thuốc giảm đau của người.",
+      "sourceIds": ["MSD_VET_MANUAL", "WSAVA_GUIDELINES"]
+    },
+    {
+      "id": "RF_HEMORRHAGIC_GI",
+      "species": ["Dog", "Cat"],
+      "minUrgency": "Urgent",
+      "title": "Nôn ra máu hoặc tiêu chảy ra máu ồ ạt / phân đen",
+      "keywords": [
+        "nôn ra máu", "non ra mau", "ói ra máu", "oi ra mau",
+        "tiêu chảy ra máu", "tieu chay ra mau", "đi ngoài ra máu", "di ngoai ra mau",
+        "phân đen", "phan den", "phân có máu tươi", "phan co mau tuoi", "mùi tanh nồng"
+      ],
+      "clinicalSummary": "Xuất huyết tiêu hóa cấp có thể liên quan đến hội chứng tiêu chảy xuất huyết cấp (AHDS), bệnh truyền nhiễm nguy hiểm (Parvovirus/Giảm bạch cầu mèo) hoặc loét/thủng dạ dày.",
+      "firstAid": "Cách ly khỏi các thú cưng khác, giữ ấm, chụp ảnh mẫu nôn/phân cho bác sĩ xem và đưa đi cấp cứu truyền dịch sớm.",
+      "contraindication": "Không tự cho uống kháng sinh, thuốc cầm tiêu chảy của người hoặc ép ăn thức ăn giàu đạm/béo.",
+      "sourceIds": ["MSD_VET_MANUAL"]
+    },
+    {
+      "id": "RF_DYSTOCIA",
+      "species": ["Dog", "Cat"],
+      "minUrgency": "Urgent",
+      "title": "Đẻ khó (Dystocia)",
+      "keywords": [
+        "đẻ khó", "de kho", "khó đẻ", "kho de", "rặn đẻ không ra", "ran de khong ra",
+        "kẹt thai", "ket thai", "vỡ ối lâu không đẻ", "vo oi lau khong de",
+        "dịch âm đạo xanh đen", "dich am dao xanh den"
+      ],
+      "clinicalSummary": "Rặn mạnh liên tục trên 30 phút không ra thai hoặc khoảng cách giữa các thai kéo dài bất thường có nguy cơ gây chết thai và vỡ tử cung/nhiễm trùng máu cho thú mẹ.",
+      "firstAid": "Giữ thú mẹ yên tĩnh, ấm áp và đưa đến phòng khám thú y để siêu âm/can thiệp sản khoa ngay.",
+      "contraindication": "Không tự ý tiêm thuốc kích đẻ (Oxytocin) tại nhà hoặc kéo thai mạnh khi chưa biết tư thế thai.",
+      "sourceIds": ["MSD_VET_MANUAL"]
+    },
+    {
+      "id": "RF_HEATSTROKE",
+      "species": ["Dog", "Cat"],
+      "minUrgency": "Urgent",
+      "title": "Nghi ngờ sốc nhiệt (Heatstroke)",
+      "keywords": [
+        "sốc nhiệt", "soc nhiet", "say nắng", "say nang", "sốt rất cao", "sot rat cao",
+        "nhốt trong xe", "nhot trong xe", "thở dốc ngoài nắng", "nướu đỏ sẫm", "nuou do sam"
+      ],
+      "clinicalSummary": "Tăng thân nhiệt quá mức gây tổn thương đa cơ quan, rối loạn đông máu và phù não rất nhanh.",
+      "firstAid": "Đưa ngay vào nơi mát/có quạt, làm mát từ từ bằng khăn thấm nước mát (không quá lạnh) ở bàn chân, bẹn, bụng và đưa đến phòng khám thú y ngay.",
+      "contraindication": "Không dội nước đá lạnh trực tiếp lên toàn thân vì gây co mạch ngoại biên làm cản trở thoát nhiệt.",
+      "sourceIds": ["MSD_VET_MANUAL"]
+    },
+    {
+      "id": "RF_EYE_EMERGENCY",
+      "species": ["Dog", "Cat"],
+      "minUrgency": "Urgent",
+      "title": "Cấp cứu nhãn khoa (chấn thương mắt / hóa chất vào mắt)",
+      "keywords": [
+        "lồi mắt", "loi mat", "rách giác mạc", "rach giac mac", "thủng mắt", "thung mat",
+        "hóa chất vào mắt", "hoa chat vao mat", "chảy máu mắt", "chay mau mat", "mắt sưng đột ngột"
+      ],
+      "clinicalSummary": "Tổn thương giác mạc hoặc nhãn cầu diễn tiến rất nhanh; chậm trễ vài giờ có thể dẫn đến mất thị lực vĩnh viễn.",
+      "firstAid": "Đeo loa chống liếm/gãi (nếu có) để thú cưng không dụi mắt; nếu dính hóa chất thì rửa nhẹ bằng nước muối sinh lý 0.9% và đưa đi khám ngay.",
+      "contraindication": "Tuyệt đối không tự ý nhỏ thuốc nhỏ mắt chứa Corticoid (như Dexamethasone) khi chưa kiểm tra loét giác mạc.",
+      "sourceIds": ["MSD_VET_MANUAL"]
+    },
+    {
+      "id": "RF_CHOKING_FOREIGN_BODY",
+      "species": ["Dog", "Cat"],
+      "minUrgency": "Urgent",
+      "title": "Hóc dị vật đường thở hoặc nuốt dị vật nguy hiểm",
+      "keywords": [
+        "hóc xương", "hoc xuong", "hóc dị vật", "hoc di vat", "nghẹn thở", "nghen tho",
+        "nuốt kim", "nuot kim", "nuốt chỉ", "nuot chi", "nuốt dây", "nuot day",
+        "nuốt pin", "nuot pin", "nuốt mảnh vỡ", "nuot manh vo"
+      ],
+      "clinicalSummary": "Dị vật đường thở gây ngạt cấp; dị vật dạng dây/chỉ (đặc biệt ở mèo) hoặc vật sắc nhọn/pin cúc áo có thể gây cắt ruột hoặc bỏng thủng tiêu hóa.",
+      "firstAid": "Đưa đi khám thú y ngay để chụp X-quang hoặc nội soi lấy dị vật an toàn.",
+      "contraindication": "Tuyệt đối KHÔNG kéo mạnh sợi dây/chỉ đang thò ra ở miệng hoặc hậu môn vì có thể cứa rách ruột.",
+      "sourceIds": ["MSD_VET_MANUAL", "CORNELL_FELINE"]
+    }
+  ],
+  "toxins": [
+    {
+      "id": "TOX_ACETAMINOPHEN_PARACETAMOL",
+      "species": ["Cat", "Dog"],
+      "minUrgency": "Urgent",
+      "title": "Nghi ngờ ngộ độc Paracetamol / Acetaminophen",
+      "keywords": [
+        "paracetamol", "acetaminophen", "panadol", "efferalgan", "hapacol", "tylenol", "thuốc hạ sốt người"
+      ],
+      "clinicalSummary": "Paracetamol cực kỳ độc với mèo (chỉ một liều nhỏ đã có thể gây tử vong do tổn thương hồng cầu/methemoglobin) và gây hoại tử gan nặng ở chó.",
+      "contraindication": "Không chờ xuất hiện triệu chứng mới đi khám; không tự ý gây nôn nếu không có hướng dẫn của bác sĩ thú y.",
+      "sourceIds": ["FDA_PAIN_RELIEVERS", "FDA_DANGEROUS_ITEMS"]
+    },
+    {
+      "id": "TOX_HUMAN_NSAIDS",
+      "species": ["Dog", "Cat"],
+      "minUrgency": "Urgent",
+      "title": "Nghi ngờ ngộ độc thuốc giảm đau NSAID của người",
+      "keywords": [
+        "ibuprofen", "naproxen", "aspirin", "diclofenac", "meloxicam người", "thuốc giảm đau của người", "advil", "aleve"
+      ],
+      "clinicalSummary": "Thuốc kháng viêm giảm đau của người có thể gây loét/xuất huyết dạ dày nghiêm trọng và suy thận cấp ở chó mèo.",
+      "contraindication": "Không tự ý dùng thêm thuốc trung hòa hay gây nôn tại nhà; mang theo vỏ thuốc khi đưa thú cưng đi cấp cứu.",
+      "sourceIds": ["FDA_PAIN_RELIEVERS", "FDA_DANGEROUS_ITEMS"]
+    },
+    {
+      "id": "TOX_XYLITOL",
+      "species": ["Dog"],
+      "minUrgency": "Urgent",
+      "title": "Nghi ngờ ngộ độc chất tạo ngọt Xylitol",
+      "keywords": [
+        "xylitol", "birch sugar", "kẹo cao su không đường", "keo cao su khong duong",
+        "singum không đường", "kem đánh răng người", "kem danh rang nguoi"
+      ],
+      "clinicalSummary": "Xylitol kích thích giải phóng insulin ồ ạt ở chó, gây tụt đường huyết nguy kịch trong vòng 10–60 phút, co giật và suy gan cấp.",
+      "contraindication": "Không chủ quan theo dõi chờ qua đêm dù chó chưa có biểu hiện ngay sau khi ăn.",
+      "sourceIds": ["FDA_XYLITOL", "FDA_DANGEROUS_ITEMS", "ASPCA_TOXIC_FOODS"]
+    },
+    {
+      "id": "TOX_CHOCOLATE_CAFFEINE",
+      "species": ["Dog", "Cat"],
+      "minUrgency": "Urgent",
+      "title": "Nghi ngờ ngộ độc Sô-cô-la / Cacao / Caffeine",
+      "keywords": [
+        "sô-cô-la", "socola", "so co la", "chocolate", "cacao", "cà phê", "ca phe", "caffeine", "bột cacao"
+      ],
+      "clinicalSummary": "Theobromine và Caffeine trong sô-cô-la (đặc biệt sô-cô-la đen, bột cacao) và cà phê gây nôn mửa, kích động, loạn nhịp tim và co giật.",
+      "contraindication": "Ghi lại loại sô-cô-la (% cacao), lượng ước tính và cân nặng thú cưng để báo bác sĩ; không tự gây nôn nếu bé đang kích động hoặc lơ mơ.",
+      "sourceIds": ["FDA_DANGEROUS_ITEMS", "ASPCA_TOXIC_FOODS"]
+    },
+    {
+      "id": "TOX_GRAPES_RAISINS",
+      "species": ["Dog", "Cat"],
+      "minUrgency": "Urgent",
+      "title": "Nghi ngờ ngộ độc Nho tươi / Nho khô",
+      "keywords": [
+        "nho khô", "nho kho", "ăn nho", "an nho", "trái nho", "trai nho", "quả nho", "qua nho", "grapes", "raisins"
+      ],
+      "clinicalSummary": "Nho và nho khô có thể gây suy thận cấp nghiêm trọng ở chó (độc tính không phụ thuộc cố định vào số lượng ăn).",
+      "contraindication": "Cần thăm khám sớm để đánh giá khử nhiễm tiêu hóa và theo dõi chức năng thận, không chờ đến khi thú cưng bỏ tiểu mới đi khám.",
+      "sourceIds": ["FDA_DANGEROUS_ITEMS", "ASPCA_TOXIC_FOODS"]
+    },
+    {
+      "id": "TOX_LILIES",
+      "species": ["Cat"],
+      "minUrgency": "Urgent",
+      "title": "Nghi ngờ ngộ độc Hoa Ly / Hoa Loa Kèn ở mèo",
+      "keywords": [
+        "hoa ly", "hoa loa kèn", "hoa loa ken", "lily", "lilies", "phấn hoa ly", "phan hoa ly", "nước bình hoa ly"
+      ],
+      "clinicalSummary": "Toàn bộ các bộ phận của hoa ly (cánh, lá, phấn hoa, thậm chí nước cắm hoa) đều cực kỳ độc với mèo, gây suy thận cấp tử vong trong 24–72 giờ.",
+      "contraindication": "Đưa mèo đi cấp cứu truyền dịch ngay lập tức; rửa sạch phấn hoa dính trên lông để mèo không liếm thêm.",
+      "sourceIds": ["FDA_LILIES", "FDA_DANGEROUS_ITEMS"]
+    },
+    {
+      "id": "TOX_ALLIUM_ONION_GARLIC",
+      "species": ["Cat", "Dog"],
+      "minUrgency": "Monitor",
+      "escalateToUrgentKeywords": ["nhiều", "nhieu", "lừ đừ", "lu du", "nước tiểu sẫm", "nuoc tieu sam", "nướu nhợt", "thở gấp"],
+      "title": "Nghi ngờ ngộ độc Hành / Tỏi / Hẹ (họ Allium)",
+      "keywords": [
+        "hành tây", "hanh tay", "ăn tỏi", "an toi", "bột tỏi", "bot toi", "bột hành", "bot hanh", "hành lá", "hanh la", "chives"
+      ],
+      "clinicalSummary": "Các thực vật họ hành tỏi (sống, chín hay dạng bột) làm oxy hóa và phá hủy hồng cầu, gây thiếu máu tan huyết (mèo nhạy cảm hơn chó).",
+      "contraindication": "Không tiếp tục cho ăn thức ăn thừa của người có nêm hành/tỏi; theo dõi màu nướu và màu nước tiểu trong 3–5 ngày.",
+      "sourceIds": ["FDA_DANGEROUS_ITEMS", "ASPCA_TOXIC_FOODS"]
+    },
+    {
+      "id": "TOX_RODENTICIDE_PESTICIDE",
+      "species": ["Dog", "Cat"],
+      "minUrgency": "Urgent",
+      "title": "Nghi ngờ trúng độc thuốc diệt chuột / thuốc trừ sâu / hóa chất",
+      "keywords": [
+        "thuốc diệt chuột", "thuoc diet chuot", "bả chuột", "ba chuot", "bả chó", "ba cho",
+        "thuốc trừ sâu", "thuoc tru sau", "thuốc diệt kiến", "thuoc diet kien",
+        "thuốc tẩy", "thuoc tay", "nước lau sàn", "nuoc lau san", "hóa chất", "hoa chat"
+      ],
+      "clinicalSummary": "Thuốc diệt chuột và hóa chất bảo vệ thực vật có thể gây rối loạn đông máu nội tạng, suy thần kinh, co giật hoặc suy thận cấp.",
+      "contraindication": "Mang theo bao bì/tên hoạt chất đến phòng khám ngay; TUYỆT ĐỐI không gây nôn nếu nuốt phải chất tẩy rửa ăn mòn (axit/kiềm).",
+      "sourceIds": ["FDA_DANGEROUS_ITEMS", "MSD_VET_MANUAL"]
+    },
+    {
+      "id": "TOX_ALCOHOL_YEAST_DOUGH",
+      "species": ["Dog", "Cat"],
+      "minUrgency": "Urgent",
+      "title": "Nghi ngờ ngộ độc Rượu bia / Bột bánh mì sống lên men",
+      "keywords": [
+        "uống rượu", "uong ruou", "uống bia", "uong bia", "đồ uống có cồn", "bột bánh sống", "bot banh song", "yeast dough"
+      ],
+      "clinicalSummary": "Cồn gây ức chế thần kinh trung ương, hạ đường huyết và suy hô hấp; bột bánh mì sống tiếp tục nở trong dạ dày gây chướng bụng nặng và sinh cồn.",
+      "contraindication": "Không để thú cưng ngủ li bì một mình mà không có giám sát y tế.",
+      "sourceIds": ["FDA_DANGEROUS_ITEMS", "ASPCA_TOXIC_FOODS"]
+    },
+    {
+      "id": "TOX_TOPICAL_HUMAN_CREAMS",
+      "species": ["Cat", "Dog"],
+      "minUrgency": "Urgent",
+      "title": "Tiếp xúc kem bôi giảm đau / thuốc mỡ của người hoặc tinh dầu đậm đặc",
+      "keywords": [
+        "flurbiprofen", "fluorouracil", "dầu gió", "dau gio", "kem bôi đau nhức", "salonpas", "tinh dầu tràm trà", "tinh dau tram tra"
+      ],
+      "clinicalSummary": "Mèo và chó liếm phải kem giảm đau/thuốc bôi kê đơn của người hoặc tinh dầu đậm đặc có thể bị suy thận cấp, loét tiêu hóa hoặc ngộ độc thần kinh.",
+      "contraindication": "Rửa nhẹ vùng lông dính thuốc bằng nước ấm và xà phòng dịu nhẹ nếu an toàn, đeo loa chống liếm và đưa đi khám ngay.",
+      "sourceIds": ["FDA_PAIN_RELIEVERS", "FDA_DANGEROUS_ITEMS"]
+    }
+  ],
+  "symptomGuidelines": [
+    {
+      "symptomCode": "vomiting",
+      "labelVi": "Nôn mửa (Vomiting)",
+      "defaultMinUrgency": "Routine",
+      "monitorCriteria": "Nôn lặp lại từ 2 lần trở lên trong 24 giờ, kèm chán ăn/mệt mỏi, hoặc xảy ra ở chó/mèo con, thú lớn tuổi, thú có bệnh nền.",
+      "monitorKeywords": ["nhiều lần", "nhieu lan", "liên tục", "lien tuc", "2 lần", "3 lần", "dịch vàng", "dich vang", "bọt trắng", "bot trang", "bỏ ăn", "bo an"],
+      "urgentEscalationCriteria": "Nôn ra máu, nôn khan không ra dịch kèm chướng bụng, không giữ được nước uống, lơ mơ hoặc nghi nuốt dị vật/chất độc.",
+      "urgentKeywords": ["nôn ra máu", "non ra mau", "nôn khan", "non khan", "chướng bụng", "chuong bung", "không uống được nước"],
+      "safeHomeCare": "Tạm ngưng thức ăn đặc trong vài giờ để dạ dày nghỉ ngơi (trừ chó/mèo con nhỏ dễ tụt đường huyết), cung cấp từng ngụm nước sạch nhỏ và theo dõi tần suất nôn.",
+      "contraindication": "Không tự ý cho uống thuốc chống nôn, thuốc dạ dày của người hoặc ép ăn khi bé còn đang nôn.",
+      "sourceIds": ["MSD_VET_MANUAL"]
+    },
+    {
+      "symptomCode": "diarrhoea",
+      "labelVi": "Tiêu chảy (Diarrhoea)",
+      "defaultMinUrgency": "Routine",
+      "monitorCriteria": "Tiêu chảy kéo dài quá 24 giờ, phân lỏng toàn nước nhiều lần trong ngày, kèm bỏ ăn hoặc mệt mỏi; thú nhỏ tuổi cần khám sớm do rất nhanh mất nước.",
+      "monitorKeywords": ["nhiều lần", "nhieu lan", "toàn nước", "toan nuoc", "2 ngày", "3 ngày", "mất nước", "mat nuoc", "chất nhầy", "chat nhay"],
+      "urgentEscalationCriteria": "Tiêu chảy lẫn nhiều máu tươi, phân đen như hắc ín, mùi tanh nồng kèm nôn mửa và lừ đừ (nguy cơ bệnh truyền nhiễm hoặc sốc mất nước).",
+      "urgentKeywords": ["ra máu", "ra mau", "phân đen", "phan den", "tanh nồng", "tanh nong", "lừ đừ nặng", "kiệt sức"],
+      "safeHomeCare": "Đảm bảo luôn có nước sạch để bù dịch, giữ vệ sinh khu vực đi vệ sinh, chụp lại mẫu phân để bác sĩ đánh giá.",
+      "contraindication": "Không tự ý dùng thuốc cầm tiêu chảy (như Loperamide) hoặc kháng sinh của người vì có thể gây độc hoặc làm bệnh nặng thêm.",
+      "sourceIds": ["MSD_VET_MANUAL"]
+    },
+    {
+      "symptomCode": "lethargy",
+      "labelVi": "Ủ rũ / Mệt mỏi (Lethargy)",
+      "defaultMinUrgency": "Monitor",
+      "monitorCriteria": "Thú cưng ít vận động bất thường, nằm nhiều, giảm tương tác kéo dài trên 24 giờ hoặc kèm bỏ ăn/sốt.",
+      "monitorKeywords": ["nằm một chỗ", "nam mot cho", "ít vận động", "sốt", "sot", "mệt mỏi", "met moi"],
+      "urgentEscalationCriteria": "Lơ mơ không phản ứng khi gọi, không tự đứng dậy được, nướu trắng bệch/tím tái, thở bất thường hoặc hạ thân nhiệt.",
+      "urgentKeywords": ["không phản ứng", "khong phan ung", "bất tỉnh", "bat tinh", "nằm liệt", "nam liet", "nướu trắng", "nuou trang"],
+      "safeHomeCare": "Giữ bé ở nơi yên tĩnh, thoáng mát, theo dõi nhịp thở khi nghỉ, lượng nước uống và khả năng đi vệ sinh.",
+      "contraindication": "Không tự ý dùng thuốc hạ sốt hoặc thuốc bổ của người khi chưa rõ nguyên nhân.",
+      "sourceIds": ["MSD_VET_MANUAL", "WSAVA_GUIDELINES"]
+    },
+    {
+      "symptomCode": "loss_of_appetite",
+      "labelVi": "Chán ăn / Bỏ ăn (Loss of appetite)",
+      "defaultMinUrgency": "Routine",
+      "monitorCriteria": "Bỏ ăn hoàn toàn trên 24 giờ (đặc biệt ở mèo béo phì dễ bị gan nhiễm mỡ nếu nhịn ăn kéo dài) hoặc bỏ ăn kèm nôn/tiêu chảy/đau miệng.",
+      "monitorKeywords": ["24 giờ", "2 ngày", "3 ngày", "không ăn gì", "khong an gi", "bỏ ăn hoàn toàn", "bo an hoan toan", "chảy dãi", "chay dai"],
+      "urgentEscalationCriteria": "Bỏ ăn kèm vàng da/vàng mắt, nôn liên tục, mất nước nặng, hoặc xảy ra ở chó/mèo con sơ sinh/dưới 3 tháng tuổi.",
+      "urgentKeywords": ["vàng da", "vang da", "vàng mắt", "vang mat", "bỏ uống nước", "bo uong nuoc", "lả đi"],
+      "safeHomeCare": "Kiểm tra lại thức ăn có bị ôi/đổi loại đột ngột không, thử làm ấm nhẹ thức ăn ướt có mùi thơm và đảm bảo đủ nước sạch.",
+      "contraindication": "Không ép đút thức ăn bằng xi-lanh mạnh tay gây sặc phổi hoặc tăng stress.",
+      "sourceIds": ["MSD_VET_MANUAL", "CORNELL_FELINE"]
+    },
+    {
+      "symptomCode": "scratching",
+      "labelVi": "Gãi nhiều / Ngứa da (Scratching)",
+      "defaultMinUrgency": "Routine",
+      "monitorCriteria": "Gãi/liếm liên tục gây rụng lông mảng, da đỏ rát, đóng vảy, có mủ/mùi hôi, hoặc lắc đầu nhiều nghi viêm tai.",
+      "monitorKeywords": ["chảy mủ", "chay mu", "lở loét", "lo loet", "rụng lông mảng", "rung long mang", "mùi hôi", "mui hoi", "lắc đầu", "lac dau", "viêm tai"],
+      "urgentEscalationCriteria": "Sưng phù mặt/mõm/mí mắt đột ngột, nổi mề đay toàn thân kèm khó thở hoặc nôn mửa (nghi sốc phản vệ/dị ứng cấp).",
+      "urgentKeywords": ["sưng mặt", "sung mat", "phù mõm", "phu mom", "mề đay", "me day", "khó thở", "sốc phản vệ"],
+      "safeHomeCare": "Đeo vòng chống liếm (loa Elizabeth) để ngăn thú cưng tự cào rách da, giữ vùng da tổn thương khô thoáng và chụp ảnh rõ tổn thương trước khi đi khám.",
+      "contraindication": "Không tự ý bôi kem thuốc của người (đặc biệt kem chứa Corticoid mạnh, dầu gió) hoặc tắm xà phòng tẩy mạnh lên vùng da đang lở loét.",
+      "sourceIds": ["MSD_VET_MANUAL"]
+    },
+    {
+      "symptomCode": "coughing",
+      "labelVi": "Ho / Khò khè (Coughing)",
+      "defaultMinUrgency": "Monitor",
+      "monitorCriteria": "Ho kéo dài trên 24–48 giờ, ho khạc nhiều về đêm, kèm chảy dịch mũi đục hoặc giảm sức bền khi vận động.",
+      "monitorKeywords": ["ho nhiều", "ho nhieu", "ho khạc", "ho khac", "chảy mũi", "chay mui", "kéo dài", "keo dai"],
+      "urgentEscalationCriteria": "Ho kèm khó thở, thở bụng gắng sức, thở há miệng ở mèo, ho ra bọt hồng/máu, hoặc ngất sau cơn ho.",
+      "urgentKeywords": ["khó thở", "kho tho", "thở há miệng", "tho ha mieng", "bọt hồng", "bot hong", "ho ra máu", "ngất"],
+      "safeHomeCare": "Giữ môi trường thông thoáng, tránh khói thuốc/bụi/nước hoa xịt phòng, hạn chế chạy nhảy mạnh và dùng đai yếm thay cho vòng cổ siết khí quản.",
+      "contraindication": "Không tự ý cho uống thuốc ho của người (nhiều loại chứa Paracetamol, Dextromethorphan hoặc Xylitol gây độc).",
+      "sourceIds": ["MSD_VET_MANUAL", "CORNELL_FELINE"]
+    },
+    {
+      "symptomCode": "limping",
+      "labelVi": "Đi khập khiễng (Limping)",
+      "defaultMinUrgency": "Monitor",
+      "monitorCriteria": "Đi khập khiễng kéo dài trên 24 giờ, hạn chế đặt chân xuống đất, có sưng nhẹ bàn chân/khớp hoặc đau khi chạm vào.",
+      "monitorKeywords": ["sưng chân", "sung chan", "đau chân", "dau chan", "không chịu đi", "khong chiu di", "nhấc chân", "nhac chan"],
+      "urgentEscalationCriteria": "Chân biến dạng rõ, nghi gãy xương/trật khớp, chảy máu nhiều, liệt hai chân sau đột ngột kèm đau dữ dội (đặc biệt ở mèo nghi tắc mạch huyết khối yên ngựa).",
+      "urgentKeywords": ["gãy xương", "gay xuong", "biến dạng", "bien dang", "liệt chân sau", "liet chan sau", "kéo lê chân", "keo le chan", "đau dữ dội"],
+      "safeHomeCare": "Hạn chế vận động/nhảy cao, kiểm tra nhẹ lòng bàn chân xem có dằm, mảnh thủy tinh hay gãy móng không.",
+      "contraindication": "Tuyệt đối KHÔNG tự ý cho uống thuốc giảm đau của người (Ibuprofen, Paracetamol, Aspirin) để giảm đau chân cho thú cưng.",
+      "sourceIds": ["WSAVA_GUIDELINES", "FDA_PAIN_RELIEVERS", "MSD_VET_MANUAL"]
+    }
+  ]
+}
