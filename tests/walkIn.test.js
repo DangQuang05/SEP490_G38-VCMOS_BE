@@ -612,5 +612,29 @@ describe('Walk-in Customer Reception & BR-04 Activation (/api/appointment-orders
       expect(myDetailRes.body.data.isOnline).toBe(false);
       expect(myDetailRes.body.data.services).toHaveLength(1);
     });
+
+    test('Chặn đăng ký Walk-in chọn trực tiếp dịch vụ thuộc nhóm Inpatient (400)', async () => {
+      const inpatientSvc = await Service.create({
+        code: 'SRV-INP999',
+        name: 'Lưu chuồng theo dõi (ngày)',
+        category: 'Inpatient',
+        basePrice: 150000,
+        defaultDuration: 480,
+        status: 'Active',
+      });
+
+      const res = await request(app)
+        .post('/api/appointment-orders/walk-in')
+        .set('Authorization', `Bearer ${receptionistToken}`)
+        .send({
+          phone: '0988111222',
+          fullName: 'Khách Thử Đặt Nội Trú',
+          petInfo: { name: 'Bim', species: 'Chó' },
+          services: [{ serviceId: inpatientSvc._id }],
+        });
+
+      expect(res.status).toBe(400);
+      expect(res.body.message).toMatch(/nội trú/i);
+    });
   });
 });

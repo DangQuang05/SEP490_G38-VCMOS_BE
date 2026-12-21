@@ -115,9 +115,12 @@ async function validateCreateOnlineAppointmentService(payload) {
   }
 
   // 4. Kiểm tra dịch vụ
-  const service = await Service.findById(serviceId).select('status').lean();
+  const service = await Service.findById(serviceId).select('status category').lean();
   if (!service) throw createError('Không tìm thấy dịch vụ', 404);
   if (service.status !== 'Active') throw createError('Dịch vụ hiện không hoạt động');
+  if (service.category === 'Inpatient') {
+    throw createError('Dịch vụ nội trú chỉ được chỉ định bởi bác sĩ sau khi khám, không thể đặt trực tiếp');
+  }
 
   // 5. Kiểm tra trùng số thứ tự (nếu có truyền)
   if (sequenceNo !== undefined) {
@@ -174,9 +177,12 @@ async function validateCreateReceptionAppointmentService(payload) {
     throw createError('Lịch hẹn đã lập hóa đơn nên không thể thêm dịch vụ', 409);
   }
 
-  const service = await Service.findById(serviceId).select('status defaultDuration').lean();
+  const service = await Service.findById(serviceId).select('status category defaultDuration').lean();
   if (!service) throw createError('Không tìm thấy dịch vụ', 404);
   if (service.status !== 'Active') throw createError('Dịch vụ hiện không hoạt động');
+  if (service.category === 'Inpatient') {
+    throw createError('Dịch vụ nội trú chỉ được chỉ định bởi bác sĩ sau khi khám, không thể đặt trực tiếp');
+  }
 
   return {
     orderId,
@@ -288,7 +294,7 @@ async function validateCreateOnlineBooking(payload) {
   // 5. Kiểm tra dịch vụ tồn tại và đang hoạt động (1 truy vấn cho tất cả)
   const serviceIds = [...new Set(services.map((s) => String(s.serviceId)))];
   const found = await Service.find({ _id: { $in: serviceIds } })
-    .select('status defaultDuration')
+    .select('status category defaultDuration')
     .lean();
   const serviceMap = new Map(found.map((s) => [String(s._id), s]));
 
@@ -297,6 +303,11 @@ async function validateCreateOnlineBooking(payload) {
     const service = serviceMap.get(String(item.serviceId));
     if (!service) throw createError(`services[${i}]: Không tìm thấy dịch vụ`, 404);
     if (service.status !== 'Active') throw createError(`services[${i}]: Dịch vụ hiện không hoạt động`);
+    if (service.category === 'Inpatient') {
+      throw createError(
+        `services[${i}]: Dịch vụ nội trú chỉ được chỉ định bởi bác sĩ sau khi khám, không thể đặt trực tiếp`
+      );
+    }
 
     const duration = Number(service.defaultDuration) > 0 ? Number(service.defaultDuration) : DEFAULT_SERVICE_DURATION;
     totalDurationMinutes += duration;
