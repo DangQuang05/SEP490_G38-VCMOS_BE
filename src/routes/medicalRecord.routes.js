@@ -30,14 +30,21 @@ router.post(
   medicalRecordController.completeConsultation
 );
 
-// 4. Xem chi tiết bệnh án SOAP của 1 ca khám (nhân sự hoặc đúng chủ nuôi theo BR-23)
+// 4. Xuất và tải phiếu khám bệnh án PDF (Veterinarian, Receptionist, Admin, PetOwner; chặn IDOR với PetOwner)
+router.get(
+  '/service/:appointmentServiceId/pdf',
+  authorize('Veterinarian', 'Receptionist', 'Admin', 'PetOwner'),
+  medicalRecordController.getPdfByServiceId
+);
+
+// 5. Xem chi tiết bệnh án SOAP của 1 ca khám (nhân sự hoặc đúng chủ nuôi theo BR-23)
 router.get(
   '/service/:appointmentServiceId',
   authorize('Veterinarian', 'Groomer', 'Receptionist', 'Admin', 'PetOwner'),
   medicalRecordController.getByServiceId
 );
 
-// 5. Xem tiền sử bệnh lý của 1 thú cưng (Medical History Drawer - UC-32, BR-23)
+// 6. Xem tiền sử bệnh lý của 1 thú cưng (Medical History Drawer - UC-32, BR-23)
 router.get(
   '/pet/:petId',
   authorize('Veterinarian', 'Groomer', 'Receptionist', 'Admin', 'PetOwner'),

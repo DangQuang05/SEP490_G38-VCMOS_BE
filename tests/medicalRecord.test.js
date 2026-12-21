@@ -17,6 +17,7 @@ const AppointmentOrder = require('../src/models/AppointmentOrder');
 const AppointmentService = require('../src/models/AppointmentService');
 const MedicalRecord = require('../src/models/MedicalRecord');
 const SubtaskRequest = require('../src/models/SubtaskRequest');
+const Room = require('../src/models/Room');
 const cloudinary = require('../src/config/cloudinary');
 
 const TEST_URI = process.env.MONGO_URI_TEST || 'mongodb://127.0.0.1:27017/vcmos_test';
@@ -851,6 +852,217 @@ describe('MedicalRecord Workflow (/api/medical-records)', () => {
       expect(destroySpy).toHaveBeenCalledWith(`medical-records/${svc._id}/partial_1`, {
         resource_type: 'image',
       });
+    });
+  });
+
+  describe('Xuất phiếu khám PDF (GET /api/medical-records/service/:appointmentServiceId/pdf)', () => {
+    let adminToken;
+    let groomerToken;
+    let fullServiceDoc;
+    let minimalServiceDoc;
+    let noRecordServiceDoc;
+
+    beforeAll(async () => {
+      const passwordHash = await bcrypt.hash('password123', 10);
+      const [adminUser, groomerUser] = await User.create([
+        {
+          code: 'USR-ADM901',
+          fullName: 'Quản Trị Viên PDF',
+          phone: '0911000091',
+          passwordHash,
+          role: 'Admin',
+          status: 'Active',
+        },
+        {
+          code: 'USR-GRM901',
+          fullName: 'Nhân Viên Groomer PDF',
+          phone: '0911000092',
+          passwordHash,
+          role: 'Groomer',
+          status: 'Active',
+        },
+      ]);
+      adminToken = signToken(adminUser);
+      groomerToken = signToken(groomerUser);
+
+      // Cập nhật dob cho petDoc để test định dạng ngày sinh trên PDF
+      await Pet.findByIdAndUpdate(petDoc._id, { $set: { dob: new Date('2024-03-15T00:00:00.000Z') } });
+
+      const paraclinicalRoom = await Room.create({
+        code: 'RM-PDF01',
+        name: 'Phòng Xét Nghiệm PDF',
+        allowedRole: 'Veterinarian',
+        status: 'Active',
+      });
+
+      const bloodTestService = await Service.create({
+        code: 'SRV-PDF01',
+        name: 'Xét nghiệm công thức máu',
+        category: 'Paraclinical',
+        basePrice: 180000,
+        durationMinutes: 20,
+        status: 'Active',
+      });
+
+      // Ca 1: Đầy đủ SOAP + Cận lâm sàng Completed (và 1 Pending bị loại) + Đơn thuốc
+      const fullOrder = await AppointmentOrder.create({
+        code: 'APO-PDF001',
+        ownerId: ownerUser._id,
+        petId: petDoc._id,
+        date: '2026-12-20',
+        note: 'Bé mệt mỏi, bỏ ăn từ hôm qua',
+        derivedStatus: 'Done',
+        checkedInAt: new Date(),
+      });
+      fullServiceDoc = await AppointmentService.create({
+        orderId: fullOrder._id,
+        serviceId: examService._id,
+        assignedStaffId: vetUser._id,
+        sequenceNo: 1,
+        status: 'Done',
+      });
+      await MedicalRecord.create({
+        appointmentServiceId: fullServiceDoc._id,
+        petId: petDoc._id,
+        subjectiveNote: 'Bé mệt mỏi, bỏ ăn từ hôm qua',
+        objectiveNote: 'Thân nhiệt 39.1°C, niêm mạc hồng, bụng mềm',
+        assessment: 'Viêm đường tiêu hóa mức độ nhẹ',
+        plan: 'Uống kháng sinh 5 ngày và theo dõi ăn uống',
+        notes: 'Tái khám sau 5 ngày nếu chưa cải thiện',
+        prescriptions: [
+          {
+            productId: activeMedicine._id,
+            productNameSnapshot: activeMedicine.name,
+            unitSnapshot: activeMedicine.unit,
+            dosage: '1 viên',
+            frequency: '2 lần/ngày',
+            durationDays: 5,
+            instructions: 'Uống sau ăn 30 phút',
+          },
+        ],
+        status: 'Finalized',
+      });
+      await SubtaskRequest.create([
+        {
+          code: 'SUB-PDF001',
+          appointmentServiceId: fullServiceDoc._id,
+          serviceId: bloodTestService._id,
+          roomId: paraclinicalRoom._id,
+          requestedById: vetUser._id,
+          assignedStaffId: otherVetUser._id,
+          taskType: 'Xét nghiệm máu',
+          instructions: 'Kiểm tra bạch cầu',
+          resultText: 'Bạch cầu tăng nhẹ 18.5 K/uL, hồng cầu bình thường',
+          status: 'Completed',
+          completedAt: new Date('2026-12-20T03:30:00.000Z'),
+        },
+        {
+          code: 'SUB-PDF002',
+          appointmentServiceId: fullServiceDoc._id,
+          roomId: paraclinicalRoom._id,
+          requestedById: vetUser._id,
+          taskType: 'Siêu âm ổ bụng chưa xong',
+          status: 'Pending',
+        },
+      ]);
+
+      // Ca 2: Tối thiểu — không có cận lâm sàng Completed và không có đơn thuốc
+      const minOrder = await AppointmentOrder.create({
+        code: 'APO-PDF002',
+        ownerId: ownerUser._id,
+        petId: petDoc._id,
+        date: '2026-12-21',
+        note: 'Khám kiểm tra định kỳ',
+        derivedStatus: 'WaitOwner',
+        checkedInAt: new Date(),
+      });
+      minimalServiceDoc = await AppointmentService.create({
+        orderId: minOrder._id,
+        serviceId: examService._id,
+        assignedStaffId: vetUser._id,
+        sequenceNo: 1,
+        status: 'Done',
+      });
+      await MedicalRecord.create({
+        appointmentServiceId: minimalServiceDoc._id,
+        petId: petDoc._id,
+        subjectiveNote: 'Khám kiểm tra định kỳ',
+        objectiveNote: 'Thể trạng tốt, thân nhiệt 38.5°C',
+        assessment: 'Sức khỏe bình thường',
+        plan: 'Duy trì chế độ dinh dưỡng hiện tại',
+        notes: '',
+        prescriptions: [],
+        status: 'Draft',
+      });
+
+      // Ca 3: Dịch vụ chưa có MedicalRecord -> trả 404
+      noRecordServiceDoc = await AppointmentService.create({
+        orderId: minOrder._id,
+        serviceId: vaccineService._id,
+        assignedStaffId: vetUser._id,
+        sequenceNo: 2,
+        status: 'Waiting',
+      });
+    });
+
+    it('trả 401 khi chưa đăng nhập và 400 khi appointmentServiceId không hợp lệ', async () => {
+      const noAuthRes = await request(app).get(
+        `/api/medical-records/service/${fullServiceDoc._id}/pdf`
+      );
+      expect(noAuthRes.status).toBe(401);
+
+      const invalidIdRes = await request(app)
+        .get('/api/medical-records/service/invalid-id/pdf')
+        .set('Authorization', `Bearer ${vetToken}`);
+      expect(invalidIdRes.status).toBe(400);
+      expect(invalidIdRes.body.errors).toBeDefined();
+    });
+
+    it('trả 404 khi dịch vụ khám chưa có hồ sơ bệnh án', async () => {
+      const res = await request(app)
+        .get(`/api/medical-records/service/${noRecordServiceDoc._id}/pdf`)
+        .set('Authorization', `Bearer ${vetToken}`);
+      expect(res.status).toBe(404);
+    });
+
+    it('chặn Groomer (403) và chặn IDOR khi PetOwner khác cố tải PDF bệnh án của thú cưng không thuộc sở hữu (403)', async () => {
+      const groomerRes = await request(app)
+        .get(`/api/medical-records/service/${fullServiceDoc._id}/pdf`)
+        .set('Authorization', `Bearer ${groomerToken}`);
+      expect(groomerRes.status).toBe(403);
+
+      const idorRes = await request(app)
+        .get(`/api/medical-records/service/${fullServiceDoc._id}/pdf`)
+        .set('Authorization', `Bearer ${otherOwnerToken}`);
+      expect(idorRes.status).toBe(403);
+    });
+
+    it('cho phép Veterinarian, Receptionist, Admin và đúng PetOwner tải file PDF hợp lệ (đầy đủ SOAP, cận lâm sàng, đơn thuốc)', async () => {
+      const allowedTokens = [vetToken, receptionistToken, adminToken, ownerToken];
+
+      for (const token of allowedTokens) {
+        const res = await request(app)
+          .get(`/api/medical-records/service/${fullServiceDoc._id}/pdf`)
+          .set('Authorization', `Bearer ${token}`);
+
+        expect(res.status).toBe(200);
+        expect(res.headers['content-type']).toContain('application/pdf');
+        expect(res.headers['content-disposition']).toContain('phieu-kham-APO-PDF001.pdf');
+        const buf = Buffer.from(res.body);
+        expect(buf.toString('utf8', 0, 4)).toBe('%PDF');
+        expect(buf.length).toBeGreaterThan(1000);
+      }
+    });
+
+    it('xuất PDF bình thường khi bệnh án không có cận lâm sàng Completed và không có đơn thuốc', async () => {
+      const res = await request(app)
+        .get(`/api/medical-records/service/${minimalServiceDoc._id}/pdf`)
+        .set('Authorization', `Bearer ${ownerToken}`);
+
+      expect(res.status).toBe(200);
+      expect(res.headers['content-type']).toContain('application/pdf');
+      expect(res.headers['content-disposition']).toContain('phieu-kham-APO-PDF002.pdf');
+      expect(Buffer.from(res.body).toString('utf8', 0, 4)).toBe('%PDF');
     });
   });
 });
