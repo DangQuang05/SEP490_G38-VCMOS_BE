@@ -30,11 +30,18 @@ router.post(
   medicalRecordController.completeConsultation
 );
 
-// 4. Xuất và tải phiếu khám bệnh án PDF (Veterinarian, Receptionist, Admin, PetOwner; chặn IDOR với PetOwner)
+// 4. Xuất và tải phiếu khám bệnh án PDF theo 1 dịch vụ (Veterinarian, Receptionist, Admin, PetOwner; chặn IDOR với PetOwner)
 router.get(
   '/service/:appointmentServiceId/pdf',
   authorize('Veterinarian', 'Receptionist', 'Admin', 'PetOwner'),
   medicalRecordController.getPdfByServiceId
+);
+
+// 4b. Xuất, in và tải PDF Phiếu khám tổng hợp cho cả 1 đơn lịch hẹn (AppointmentOrder — trừ hóa đơn)
+router.get(
+  '/order/:orderId/pdf',
+  authorize('Veterinarian', 'Receptionist', 'Admin', 'PetOwner'),
+  medicalRecordController.getOrderSummaryPdf
 );
 
 // 5. Xem chi tiết bệnh án SOAP của 1 ca khám (nhân sự hoặc đúng chủ nuôi theo BR-23)

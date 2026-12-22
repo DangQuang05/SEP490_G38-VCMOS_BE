@@ -240,6 +240,35 @@ function buildMedicalPayload(input: SaveMedicalRecordInput) {
   ```
 - **Lưu ý hiển thị đồng bộ ở Timeline (`GET /api/pets/:petId/timeline`):** Mỗi phần tử trong `timeline[].services[].medicalRecord` cũng đã có sẵn `imageUrls: string[]` (xem thêm [get-pet-timeline.md](file:///d:/FA_ki9_FU_Final/FINAL_GRADE/VCMOS_Project/VCMOS_BE/api/pets/get-pet-timeline.md)).
 
+### 4.3. Xuất & In / Tải Phiếu khám PDF
+
+#### a) Phiếu khám lẻ theo 1 dịch vụ: `GET /api/medical-records/service/:appointmentServiceId/pdf`
+- **Auth:** `Veterinarian`, `Receptionist`, `Admin`, hoặc `PetOwner` sở hữu thú cưng (`BR-23`).
+- **Query tùy chọn:**
+  - Mặc định (không truyền): `Content-Disposition: inline; filename="phieu-kham-<orderCode>.pdf"` (mở xem & in trực tiếp trên trình duyệt).
+  - `?download=true` (hoặc `?download=1`): `Content-Disposition: attachment; filename="phieu-kham-<orderCode>.pdf"` (tải trực tiếp file PDF về máy).
+- **Nội dung:** Thông tin phiếu khám, Chủ nuôi & Thú cưng, Bệnh án + ảnh lâm sàng, Kết quả Cận lâm sàng (`Completed`) + ảnh, Thuốc bác sĩ kê (`không phải hóa đơn cuối`), Hồ sơ nội trú (nếu có) + ảnh nhật ký, Ghi chú Spa (nếu có) + ảnh trước/sau, Footer chữ ký bác sĩ phụ trách.
+- **Lưu ý:** Trả `404` nếu dịch vụ đó chưa có `MedicalRecord`.
+
+#### b) Phiếu khám tổng hợp theo cả đơn lịch hẹn (`AppointmentOrder`): `GET /api/medical-records/order/:orderId/pdf`
+- **Auth:** `Veterinarian`, `Receptionist`, `Admin`, hoặc `PetOwner` sở hữu đơn/thú cưng (`BR-23`).
+- **Query tùy chọn:**
+  - Mặc định: `Content-Disposition: inline; filename="phieu-kham-tong-<orderCode>.pdf"` (mở xem & in trực tiếp).
+  - `?download=true` (hoặc `?download=1`): `Content-Disposition: attachment; filename="phieu-kham-tong-<orderCode>.pdf"` (tải file PDF về máy).
+- **Nội dung (đầy đủ mọi thông tin liên quan đơn khám — KHÔNG bao gồm hóa đơn):**
+  1. **Thông tin đơn lịch hẹn:** Mã đơn, ngày khám, khung giờ, hình thức (Online / Walk-in), trạng thái đơn, thời điểm check-in / hoàn tất, chuồng giữ chỗ dự kiến, ghi chú tiếp nhận, lý do hủy (nếu có).
+  2. **Chủ nuôi & Thú cưng:** Thông tin liên hệ chủ nuôi + hồ sơ thú cưng đầy đủ.
+  3. **Danh sách toàn bộ dịch vụ trong đơn** (theo `sequenceNo`, gồm cả dịch vụ khám, tiêm phòng, Spa, dịch vụ khẩn cấp và dịch vụ bị hủy).
+  4. **Chi tiết khám bệnh & chăm sóc theo từng dịch vụ:** Bệnh án + ảnh lâm sàng, Thuốc bác sĩ kê (`không phải hóa đơn cuối`), toàn bộ Chỉ định & Kết quả Cận lâm sàng (`SubtaskRequest` mọi trạng thái + ảnh kết quả), Ghi chú Spa (`groomingNote` + ảnh trước/sau).
+  5. **Hồ sơ nội trú** (nếu có): thông tin chuồng nội trú, bác sĩ điều trị, chẩn đoán/phác đồ, toàn bộ nhật ký hằng ngày + ảnh nhật ký.
+  6. **Lịch sử lưu chuồng trong đợt khám** (`CageAssignment`, nếu có).
+  7. **Footer:** Ngày xuất phiếu, danh sách nhân sự thực hiện và phần ký tên đại diện phòng khám.
+- **Khác biệt quan trọng:** Hoạt động cho **mọi `AppointmentOrder`** tồn tại (kể cả đơn chỉ có Spa không có bệnh án, hoặc đơn có nhiều dịch vụ khám khác nhau); chỉ trả `404` khi `orderId` không tồn tại.
+
+**Gợi ý gọi ở Frontend (vừa Xem/In vừa Tải về):**
+- Xem & In trực tiếp: gọi `GET /api/medical-records/order/:orderId/pdf` với `responseType: 'blob'`, tạo `URL.createObjectURL(blob)` rồi `window.open(url)` (hoặc render vào `<iframe>` và gọi `.print()`).
+- Tải về máy: gọi `GET /api/medical-records/order/:orderId/pdf?download=true` với `responseType: 'blob'` rồi tải bằng thẻ `<a download="phieu-kham-tong-<code >.pdf">`.
+
 ---
 
 ## 5. Bảng Mã Lỗi Đầy Đủ

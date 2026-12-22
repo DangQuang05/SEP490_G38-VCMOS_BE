@@ -1168,4 +1168,387 @@ describe('MedicalRecord Workflow (/api/medical-records)', () => {
       expect(Buffer.from(res.body).toString('utf8', 0, 4)).toBe('%PDF');
     });
   });
+
+  describe('Xuất phiếu khám tổng hợp PDF theo đơn hẹn (GET /api/medical-records/order/:orderId/pdf)', () => {
+    let adminToken;
+    let groomerToken;
+    let fullSummaryOrder;
+    let groomingOnlyOrder;
+    let minimalBookedOrder;
+
+    beforeAll(async () => {
+      const passwordHash = await bcrypt.hash('password123', 10);
+      const [adminUser, groomerUser] = await User.create([
+        {
+          code: 'USR-ADM951',
+          fullName: 'Quản Trị Viên Tổng PDF',
+          phone: '0911000095',
+          passwordHash,
+          role: 'Admin',
+          status: 'Active',
+        },
+        {
+          code: 'USR-GRM951',
+          fullName: 'Nhân Viên Spa Tổng PDF',
+          phone: '0911000096',
+          passwordHash,
+          role: 'Groomer',
+          status: 'Active',
+        },
+      ]);
+      adminToken = signToken(adminUser);
+      groomerToken = signToken(groomerUser);
+
+      const paraclinicalRoom = await Room.create({
+        code: 'RM-SUM01',
+        name: 'Phòng Cận Lâm Sàng Tổng PDF',
+        allowedRole: 'Veterinarian',
+        status: 'Active',
+      });
+
+      const xrayService = await Service.create({
+        code: 'SRV-SUM01',
+        name: 'Chụp X-quang ngực bụng',
+        category: 'Paraclinical',
+        basePrice: 220000,
+        durationMinutes: 20,
+        status: 'Active',
+      });
+
+      const spaService = await Service.create({
+        code: 'SRV-SUM02',
+        name: 'Tắm & cắt tỉa vệ sinh',
+        category: 'Grooming',
+        basePrice: 150000,
+        durationMinutes: 45,
+        status: 'Active',
+      });
+
+      const holdingCage = await Cage.create({
+        label: 'H-SUM01',
+        size: 'M',
+        zone: 'Holding',
+        gridRow: 5,
+        gridCol: 1,
+        status: 'Available',
+      });
+
+      const inpatientCage = await Cage.create({
+        label: 'NT-SUM01',
+        size: 'L',
+        zone: 'InpatientWard',
+        gridRow: 5,
+        gridCol: 2,
+        status: 'Available',
+      });
+
+      // Đơn 1: Đầy đủ 2 dịch vụ khám + 1 Grooming + 1 dịch vụ hủy + Subtask (Completed & Pending) + Nội trú + Lưu chuồng
+      fullSummaryOrder = await AppointmentOrder.create({
+        code: 'APT-SUM001',
+        ownerId: ownerUser._id,
+        petId: petDoc._id,
+        date: '2026-12-22',
+        slotStart: '09:00',
+        slotEnd: '10:30',
+        note: 'Bé nôn nhẹ và cần tắm vệ sinh sau khi khám',
+        isOnline: true,
+        derivedStatus: 'Done',
+        checkedInAt: new Date('2026-12-22T02:00:00.000Z'),
+        endedAt: new Date('2026-12-22T04:00:00.000Z'),
+      });
+
+      const [examSvc1, examSvc2, spaSvc3] = await AppointmentService.create([
+        {
+          orderId: fullSummaryOrder._id,
+          serviceId: examService._id,
+          assignedStaffId: vetUser._id,
+          sequenceNo: 1,
+          status: 'Done',
+          isEmergency: true,
+          scheduledStart: '09:00',
+          scheduledEnd: '09:30',
+        },
+        {
+          orderId: fullSummaryOrder._id,
+          serviceId: vaccineService._id,
+          assignedStaffId: otherVetUser._id,
+          sequenceNo: 2,
+          status: 'Done',
+          scheduledStart: '09:30',
+          scheduledEnd: '09:50',
+        },
+        {
+          orderId: fullSummaryOrder._id,
+          serviceId: spaService._id,
+          assignedStaffId: groomerUser._id,
+          sequenceNo: 3,
+          status: 'Done',
+          scheduledStart: '09:50',
+          scheduledEnd: '10:30',
+          groomingNote: {
+            beforeNote: 'Lông bết nhẹ vùng cổ',
+            afterNote: 'Đã tắm sạch, sấy bông hoàn toàn',
+            beforePhotoUrl: 'https://res.cloudinary.com/demo/image/upload/v1/sum/groom_before.webp',
+            afterPhotoUrl: 'https://res.cloudinary.com/demo/image/upload/v1/sum/groom_after.png',
+            recommendations: 'Chải lông 3 lần/tuần',
+            createdAt: new Date('2026-12-22T03:45:00.000Z'),
+          },
+        },
+        {
+          orderId: fullSummaryOrder._id,
+          serviceId: examService._id,
+          sequenceNo: 4,
+          status: 'Cancelled',
+          cancelReason: 'Chủ nuôi đổi ý không làm dịch vụ này',
+        },
+      ]);
+
+      await MedicalRecord.create([
+        {
+          appointmentServiceId: examSvc1._id,
+          petId: petDoc._id,
+          subjectiveNote: 'Bé nôn nhẹ từ tối qua',
+          objectiveNote: 'Thân nhiệt 38.8°C, bụng mềm, niêm mạc hồng',
+          assessment: 'Viêm dạ dày nhẹ',
+          plan: 'Uống thuốc bảo vệ niêm mạc và kháng sinh 5 ngày',
+          notes: 'Theo dõi phân và nước uống',
+          imageUrls: [
+            'https://res.cloudinary.com/demo/image/upload/v1/sum/exam_1.jpg',
+          ],
+          prescriptions: [
+            {
+              productId: activeMedicine._id,
+              productNameSnapshot: activeMedicine.name,
+              unitSnapshot: activeMedicine.unit,
+              dosage: '1 viên',
+              frequency: '2 lần/ngày',
+              durationDays: 5,
+              instructions: 'Uống sau ăn',
+            },
+          ],
+          status: 'Finalized',
+        },
+        {
+          appointmentServiceId: examSvc2._id,
+          petId: petDoc._id,
+          subjectiveNote: 'Kiểm tra điều kiện tiêm nhắc lại',
+          objectiveNote: 'Tim phổi đều, đủ điều kiện tiêm',
+          assessment: 'Đủ điều kiện tiêm phòng',
+          plan: 'Hoãn tiêm 7 ngày sau khi ổn định tiêu hóa',
+          notes: '',
+          imageUrls: [],
+          prescriptions: [],
+          status: 'Finalized',
+        },
+      ]);
+
+      await SubtaskRequest.create([
+        {
+          code: 'SUB-SUM001',
+          appointmentServiceId: examSvc1._id,
+          serviceId: xrayService._id,
+          roomId: paraclinicalRoom._id,
+          requestedById: vetUser._id,
+          assignedStaffId: otherVetUser._id,
+          taskType: 'Chụp X-quang ổ bụng',
+          instructions: 'Loại trừ dị vật cản quang',
+          resultText: 'Không ghi nhận dị vật cản quang đường tiêu hóa',
+          resultImageUrl: 'https://res.cloudinary.com/demo/image/upload/v1/sum/xray.webp',
+          status: 'Completed',
+          completedAt: new Date('2026-12-22T02:40:00.000Z'),
+        },
+        {
+          code: 'SUB-SUM002',
+          appointmentServiceId: examSvc1._id,
+          roomId: paraclinicalRoom._id,
+          requestedById: vetUser._id,
+          taskType: 'Theo dõi điện giải bổ sung',
+          instructions: 'Kiểm tra nếu bé còn nôn',
+          status: 'Pending',
+        },
+      ]);
+
+      await InpatientRecord.create({
+        petId: petDoc._id,
+        orderId: fullSummaryOrder._id,
+        attendingVetId: vetUser._id,
+        cageId: inpatientCage._id,
+        initialDiagnosis: 'Cần truyền dịch ngắn theo dõi tiêu hóa',
+        treatmentPlan: 'Truyền Ringer Lactate và theo dõi thân nhiệt',
+        admittedAt: new Date('2026-12-22T04:15:00.000Z'),
+        dischargedAt: new Date('2026-12-22T09:00:00.000Z'),
+        status: 'Discharged',
+        dailyLogs: [
+          {
+            date: '2026-12-22',
+            recordedById: vetUser._id,
+            observations: 'Bé tỉnh táo, không còn nôn, ăn được cháo loãng',
+            notes: 'Đủ điều kiện xuất viện trong ngày',
+            imageUrls: ['https://res.cloudinary.com/demo/image/upload/v1/sum/inp_log1.png'],
+          },
+        ],
+      });
+
+      await CageAssignment.create({
+        cageId: holdingCage._id,
+        orderId: fullSummaryOrder._id,
+        assignedById: vetUser._id,
+        assignedAt: new Date('2026-12-22T02:05:00.000Z'),
+        releasedAt: new Date('2026-12-22T03:55:00.000Z'),
+      });
+
+      // Đơn 2: Chỉ có dịch vụ Grooming (không có MedicalRecord) -> vẫn xuất PDF tổng 200
+      groomingOnlyOrder = await AppointmentOrder.create({
+        code: 'APT-SUM002',
+        ownerId: ownerUser._id,
+        petId: petDoc._id,
+        date: '2026-12-22',
+        isOnline: false,
+        derivedStatus: 'Done',
+      });
+      await AppointmentService.create({
+        orderId: groomingOnlyOrder._id,
+        serviceId: spaService._id,
+        assignedStaffId: groomerUser._id,
+        sequenceNo: 1,
+        status: 'Done',
+        groomingNote: {
+          beforeNote: 'Móng dài nhẹ',
+          afterNote: 'Đã cắt tỉa gọn gàng',
+          recommendations: 'Tỉa móng định kỳ 4 tuần/lần',
+        },
+      });
+
+      // Đơn 3: Mới Booked, chưa có bệnh án / cận lâm sàng / nội trú / lưu chuồng -> vẫn xuất PDF tổng 200
+      minimalBookedOrder = await AppointmentOrder.create({
+        code: 'APT-SUM003',
+        ownerId: ownerUser._id,
+        petId: petDoc._id,
+        date: '2026-12-23',
+        slotStart: '16:00',
+        slotEnd: '16:30',
+        isOnline: true,
+        derivedStatus: 'Booked',
+      });
+      await AppointmentService.create({
+        orderId: minimalBookedOrder._id,
+        serviceId: examService._id,
+        sequenceNo: 1,
+        status: 'Booked',
+      });
+    });
+
+    it('trả 401 khi chưa đăng nhập, 400 khi orderId không hợp lệ và 404 khi đơn hẹn không tồn tại', async () => {
+      const noAuthRes = await request(app).get(
+        `/api/medical-records/order/${fullSummaryOrder._id}/pdf`
+      );
+      expect(noAuthRes.status).toBe(401);
+
+      const badIdRes = await request(app)
+        .get('/api/medical-records/order/not-an-id/pdf')
+        .set('Authorization', `Bearer ${vetToken}`);
+      expect(badIdRes.status).toBe(400);
+      expect(badIdRes.body.errors).toBeDefined();
+
+      const fakeOrderId = new mongoose.Types.ObjectId();
+      const notFoundRes = await request(app)
+        .get(`/api/medical-records/order/${fakeOrderId}/pdf`)
+        .set('Authorization', `Bearer ${vetToken}`);
+      expect(notFoundRes.status).toBe(404);
+    });
+
+    it('chặn Groomer (403) và chặn IDOR khi PetOwner khác cố tải phiếu khám tổng của đơn không phải mình (403)', async () => {
+      const groomerRes = await request(app)
+        .get(`/api/medical-records/order/${fullSummaryOrder._id}/pdf`)
+        .set('Authorization', `Bearer ${groomerToken}`);
+      expect(groomerRes.status).toBe(403);
+
+      const idorRes = await request(app)
+        .get(`/api/medical-records/order/${fullSummaryOrder._id}/pdf`)
+        .set('Authorization', `Bearer ${otherOwnerToken}`);
+      expect(idorRes.status).toBe(403);
+    });
+
+    it('cho phép Veterinarian, Receptionist, Admin và đúng PetOwner xem/in (inline) và tải về (?download=true -> attachment) PDF tổng hợp đầy đủ', async () => {
+      const tinyPng = Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=',
+        'base64'
+      );
+      const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({
+        ok: true,
+        arrayBuffer: async () =>
+          tinyPng.buffer.slice(tinyPng.byteOffset, tinyPng.byteOffset + tinyPng.byteLength),
+      });
+
+      try {
+        // Kiểm tra 4 vai trò hợp lệ ở chế độ xem/in mặc định (inline)
+        for (const token of [vetToken, receptionistToken, adminToken, ownerToken]) {
+          const res = await request(app)
+            .get(`/api/medical-records/order/${fullSummaryOrder._id}/pdf`)
+            .set('Authorization', `Bearer ${token}`);
+
+          expect(res.status).toBe(200);
+          expect(res.headers['content-type']).toContain('application/pdf');
+          expect(res.headers['content-disposition']).toBe(
+            'inline; filename="phieu-kham-tong-APT-SUM001.pdf"'
+          );
+          const buf = Buffer.from(res.body);
+          expect(buf.toString('utf8', 0, 4)).toBe('%PDF');
+          expect(buf.length).toBeGreaterThan(2000);
+        }
+
+        // Kiểm tra chế độ ép tải file về máy (?download=true -> attachment)
+        const downloadRes = await request(app)
+          .get(`/api/medical-records/order/${fullSummaryOrder._id}/pdf?download=true`)
+          .set('Authorization', `Bearer ${receptionistToken}`);
+
+        expect(downloadRes.status).toBe(200);
+        expect(downloadRes.headers['content-type']).toContain('application/pdf');
+        expect(downloadRes.headers['content-disposition']).toBe(
+          'attachment; filename="phieu-kham-tong-APT-SUM001.pdf"'
+        );
+        expect(Buffer.from(downloadRes.body).toString('utf8', 0, 4)).toBe('%PDF');
+
+        // Xác nhận toàn bộ nhóm ảnh (bệnh án, X-quang, grooming, nhật ký nội trú) đều đã được tải qua transform f_jpg
+        const fetchedUrls = fetchSpy.mock.calls.map(([url]) => url);
+        expect(fetchedUrls.some((u) => u.includes('sum/exam_1.jpg'))).toBe(true);
+        expect(fetchedUrls.some((u) => u.includes('sum/xray.webp'))).toBe(true);
+        expect(fetchedUrls.some((u) => u.includes('sum/groom_before.webp'))).toBe(true);
+        expect(fetchedUrls.some((u) => u.includes('sum/inp_log1.png'))).toBe(true);
+      } finally {
+        fetchSpy.mockRestore();
+      }
+    });
+
+    it('xuất PDF tổng 200 hợp lệ cho đơn chỉ có Grooming (không có MedicalRecord), đơn mới Booked và khi ảnh Cloudinary lỗi mạng', async () => {
+      const fetchSpy = jest.spyOn(global, 'fetch').mockRejectedValue(new Error('Network timeout'));
+      try {
+        const spaOnlyRes = await request(app)
+          .get(`/api/medical-records/order/${groomingOnlyOrder._id}/pdf`)
+          .set('Authorization', `Bearer ${ownerToken}`);
+        expect(spaOnlyRes.status).toBe(200);
+        expect(spaOnlyRes.headers['content-disposition']).toContain(
+          'phieu-kham-tong-APT-SUM002.pdf'
+        );
+        expect(Buffer.from(spaOnlyRes.body).toString('utf8', 0, 4)).toBe('%PDF');
+
+        const bookedRes = await request(app)
+          .get(`/api/medical-records/order/${minimalBookedOrder._id}/pdf`)
+          .set('Authorization', `Bearer ${receptionistToken}`);
+        expect(bookedRes.status).toBe(200);
+        expect(bookedRes.headers['content-disposition']).toContain(
+          'phieu-kham-tong-APT-SUM003.pdf'
+        );
+        expect(Buffer.from(bookedRes.body).toString('utf8', 0, 4)).toBe('%PDF');
+
+        const fallbackRes = await request(app)
+          .get(`/api/medical-records/order/${fullSummaryOrder._id}/pdf`)
+          .set('Authorization', `Bearer ${vetToken}`);
+        expect(fallbackRes.status).toBe(200);
+        expect(Buffer.from(fallbackRes.body).toString('utf8', 0, 4)).toBe('%PDF');
+      } finally {
+        fetchSpy.mockRestore();
+      }
+    });
+  });
 });
