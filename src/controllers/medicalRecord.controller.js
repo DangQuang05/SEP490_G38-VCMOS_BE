@@ -1,4 +1,5 @@
 const medicalRecordService = require('../services/medicalRecord.service');
+const appointmentSummaryPdfService = require('../services/appointmentSummaryPdf.service');
 const {
   validateObjectIdParam,
   validateMedicalRecordPayload,
@@ -131,8 +132,39 @@ const getPdfByServiceId = async (req, res) => {
       req.user,
       idCheck.value
     );
+    const isDownload = req.query.download === 'true' || req.query.download === '1';
+    const disposition = isDownload ? 'attachment' : 'inline';
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
+    res.setHeader('Content-Disposition', `${disposition}; filename="${filename}"`);
+    return res.status(200).send(buffer);
+  } catch (err) {
+    return handleControllerError(res, err);
+  }
+};
+
+/**
+ * GET /api/medical-records/order/:orderId/pdf
+ * Xuất / in / tải PDF Phiếu khám tổng hợp cho cả 1 AppointmentOrder (trừ hóa đơn)
+ * Hỗ trợ ?download=true để ép tải file về máy, mặc định inline để mở xem & in trực tiếp
+ */
+const getOrderSummaryPdf = async (req, res) => {
+  try {
+    const idCheck = validateObjectIdParam(req.params.orderId, 'Mã đơn lịch hẹn');
+    if (!idCheck.isValid) {
+      return res.status(400).json({
+        message: 'Mã đơn lịch hẹn không hợp lệ',
+        errors: idCheck.errors,
+      });
+    }
+
+    const { filename, buffer } = await appointmentSummaryPdfService.generateOrderSummaryPdf(
+      req.user,
+      idCheck.value
+    );
+    const isDownload = req.query.download === 'true' || req.query.download === '1';
+    const disposition = isDownload ? 'attachment' : 'inline';
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `${disposition}; filename="${filename}"`);
     return res.status(200).send(buffer);
   } catch (err) {
     return handleControllerError(res, err);
@@ -186,6 +218,7 @@ module.exports = {
   saveDraft,
   completeConsultation,
   getPdfByServiceId,
+  getOrderSummaryPdf,
   getByServiceId,
   getHistoryByPetId,
 };
