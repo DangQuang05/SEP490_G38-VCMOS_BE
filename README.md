@@ -15,20 +15,20 @@ The system supports the full operating workflow of a veterinary clinic across **
 
 | Category | Libraries / Tools |
 | :--- | :--- |
-| **Runtime** | **Node.js** (`CommonJS`) |
-| **Framework** | **Express 5** |
-| **Database** | **MongoDB** |
-| **Object Data Modeling** | **Mongoose 9** |
-| **Authentication** | **`jsonwebtoken` (JWT)** |
-| **Security** | **`bcryptjs`** |
-| **File Upload** | **`multer`** |
-| **Image Storage** | **Cloudinary** |
-| **Payment** | **PayOS** |
-| **Invoicing** | **`pdfmake`** |
-| **AI Assistant** | **Google Gemini API**, **Groq API** |
-| **Email** | **`nodemailer`** |
-| **Scheduled Jobs** | **`node-cron`** |
-| **Testing** | **Jest 30**, **Supertest** |
+| Runtime | Node.js (`CommonJS`) |
+| Framework | Express 5 |
+| Database | MongoDB |
+| Object Data Modeling | Mongoose 9 |
+| Authentication | `jsonwebtoken` (JWT) |
+| Security | `bcryptjs` |
+| File Upload | `multer` |
+| Image Storage | Cloudinary |
+| Payment | PayOS |
+| Invoicing | `pdfmake` |
+| AI Assistant | Google Gemini API, Groq API |
+| Email | `nodemailer` |
+| Scheduled Jobs | `node-cron` |
+| Testing | Jest 30, Supertest |
 
 ---
 
